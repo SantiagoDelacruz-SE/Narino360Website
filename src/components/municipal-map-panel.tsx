@@ -99,6 +99,23 @@ export default function MunicipalMapPanel({
                 ? "Acciones por municipio"
                 : "Componentes · anillo por participación"}
             </strong>
+            {heat && (
+              <div
+                className="recurrence-ramp"
+                aria-hidden="true"
+                style={{
+                  background:
+                    "linear-gradient(90deg, " +
+                    RECURRENCE_SCALE.slice(1)
+                      .map(
+                        ({ min, color }) =>
+                          color + " " + ((min - 1) * 100) / 9 + "%",
+                      )
+                      .join(",") +
+                    ")",
+                }}
+              />
+            )}
             {heat
               ? RECURRENCE_SCALE.map((band) => (
                   <span key={band.min}>
@@ -202,7 +219,7 @@ export default function MunicipalMapPanel({
       </div>
       <p className="map-point-note">
         {heat
-          ? "Cada actividad, operativo o feria cuenta como una acción. El color indica cuántas se registraron en el municipio dentro de los filtros actuales; no mide beneficiarios."
+          ? "Cada actividad, operativo o feria cuenta como una acción. El calor se difumina desde la referencia municipal según la recurrencia filtrada. Selecciona el municipio para ver el total exacto. No mide beneficiarios."
           : "El número indica el total de acciones del municipio; el anillo muestra sus componentes. Selecciona un municipio para consultar cada registro."}{" "}
         Las ubicaciones son referencias municipales, no sitios exactos de
         ejecución. Las noticias se consultan en Componentes. Una actividad

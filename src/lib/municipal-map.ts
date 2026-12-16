@@ -17,9 +17,9 @@ export const COMPONENT_COLORS: Record<Component, string> = {
 };
 export const RECURRENCE_SCALE = [
   { label: "0", min: 0, color: "#FFFFFF" },
-  { label: "1", min: 1, color: "#80BEFF" },
-  { label: "2–4", min: 2, color: "#10A13B" },
-  { label: "5–9", min: 5, color: "#FFD500" },
+  { label: "1", min: 1, color: "#10A13B" },
+  { label: "2–4", min: 2, color: "#FFD500" },
+  { label: "5–9", min: 5, color: "#FF8500" },
   { label: "10 o más", min: 10, color: "#DA1C24" },
 ] as const;
 export function recurrenceColor(count: number) {

@@ -1,3 +1,4 @@
+import { validatePin } from "@/lib/pins";
 import { NextResponse } from "next/server";
 import { listActivities, saveActivities, db, audit } from "@/lib/db";
 import {
@@ -23,11 +24,22 @@ export async function POST(request: Request) {
     sameOrigin(request);
     const user = await editor();
     const value = await body(request);
-    const rows = Array.isArray(value) ? value : [value];
+    const pins = Array.isArray(value.pins);
+    const rows: unknown[] = pins
+      ? value.pins
+      : Array.isArray(value)
+        ? value
+        : [value];
     if (rows.length < 1 || rows.length > 200)
       throw new AppError("Carga de 1 a 200 jornadas por archivo.");
-    const validated = rows.map(validateActivity);
-    saveActivities(validated, actor(user), user.role);
+    const validated = rows.map(pins ? validatePin : validateActivity);
+    saveActivities(
+      validated,
+      actor(user),
+      user.role,
+      undefined,
+      pins || Array.isArray(value),
+    );
     return NextResponse.json({ ok: true, count: rows.length }, { status: 201 });
   } catch (e) {
     return errorResponse(e);
@@ -57,7 +69,19 @@ export async function PUT(request: Request) {
         );
       input = { ...value, municipalities: previous.municipalities };
     }
-    saveActivities([validateActivity(input)], actor(user), user.role, value.id);
+    saveActivities(
+      [
+        {
+          ...validateActivity(input),
+          pinHash: previous.pinHash,
+          pinNumber: previous.pinNumber,
+          pinSentAt: previous.pinSentAt,
+        },
+      ],
+      actor(user),
+      user.role,
+      value.id,
+    );
     return NextResponse.json({ ok: true });
   } catch (e) {
     return errorResponse(e);

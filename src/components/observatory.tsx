@@ -17,6 +17,7 @@ import {
   Filter,
   Images,
   LayoutDashboard,
+  ExternalLink,
   LogOut,
   MapPin,
   Menu,
@@ -56,7 +57,10 @@ import {
   type Identity,
 } from "@/lib/domain";
 import { api, number, csvDownload, SESSION_EXPIRED_EVENT } from "./api";
+import { PublicationContext } from "./publication-context";
 import Modal from "./modal";
+import type { PinRow } from "@/lib/pins";
+import PinImport from "./pin-import";
 import ActivityForm from "./activity-form";
 import MediaUpload from "./media-upload";
 import Presentation from "./presentation";
@@ -67,15 +71,16 @@ import PdfPreview from "./pdf-preview";
 import MapPanel from "./municipal-map-panel";
 const navigation = [
   { id: "resumen", label: "Vista general", icon: LayoutDashboard },
+  { id: "observatorio", label: "Observatorio", icon: BookOpen },
   { id: "fonset", label: "FONSET", icon: Building2 },
+  { id: "componentes", label: "Componentes", icon: ActivityIcon },
   { id: "jornadas", label: "Jornadas y actividades", icon: ClipboardList },
-  { id: "evidencias", label: "Mural de evidencias", icon: Images },
   {
-    id: "presentacion",
-    label: "Presentación estratégica",
+    id: "comunicacion",
+    label: "Comunicación estratégica",
     icon: PresentationIcon,
   },
-  { id: "componentes", label: "Componentes", icon: BookOpen },
+  { id: "facebook", label: "Facebook", icon: ExternalLink },
 ];
 type Tab = (typeof navigation)[number]["id"] | "auditoria";
 type ModalState =
@@ -89,6 +94,7 @@ type ModalState =
   | { type: "upload"; kind: Asset["kind"]; initialProgram?: Component }
   | { type: "pdf"; asset: Asset }
   | { type: "image"; asset: Asset }
+  | { type: "pins"; rows?: PinRow[] }
   | { type: "account" }
   | null;
 const programIcons = [BookOpen, ShieldCheck, Utensils, Sprout, Users];
@@ -103,13 +109,16 @@ export default function Observatory({
   user,
   initialActivities,
   initialAssets,
+  initialSections,
 }: {
   user: Identity;
   initialActivities: Activity[];
   initialAssets: Asset[];
+  initialSections: string[];
 }) {
   const router = useRouter();
   const [activities, setActivities] = useState(initialActivities),
+    [sections, setSections] = useState(initialSections),
     [assets, setAssets] = useState(initialAssets),
     [tab, setTab] = useState<Tab>("resumen"),
     [menu, setMenu] = useState(false);
@@ -140,13 +149,12 @@ export default function Observatory({
             (name) => normalize(name).replace(/\s+/g, "-") === selected,
           ) ?? null,
         );
-      if (value === "territorio") value = "resumen";
-      if (value === "observatorio") {
-        value = "componentes";
-        setComponent("Observatorio");
-      }
+      if (!value || value === "territorio") value = "resumen";
+      if (value === "comunicacion") value = "evidencias";
       if (
-        navigation.some((n) => n.id === value) ||
+        (navigation.some((n) => n.id === value) && value !== "facebook") ||
+        value === "evidencias" ||
+        value === "presentacion" ||
         (value === "auditoria" && user.role === "Administrador")
       )
         setTab(value);
@@ -173,7 +181,8 @@ export default function Observatory({
           (!until || a.date <= until) &&
           (!search ||
             normalize(
-              a.title +
+              (a.pinNumber ? "PIN " + a.pinNumber + " " : "") +
+                a.title +
                 " " +
                 a.summary +
                 " " +
@@ -213,16 +222,29 @@ export default function Observatory({
       totals.sharedResultCount +
       " actividades compartidas sin desglose municipal"
     : "";
+  const communication = tab === "evidencias" || tab === "presentacion";
+  const activeTab = communication ? "comunicacion" : tab;
   const title =
     tab === "auditoria"
       ? "Auditoría de accesos"
-      : navigation.find((n) => n.id === tab)?.label || "Vista general";
+      : navigation.find((n) => n.id === activeTab)?.label || "Vista general";
   function navigate(id: Tab) {
     if (id === "componentes") {
       selectComponent(null);
       return;
     }
-    setTab(id);
+    if (id === "facebook") {
+      const url = process.env.NEXT_PUBLIC_FACEBOOK_URL;
+      if (url && /^https:\/\/(?:www\.)?facebook\.com\//i.test(url)) {
+        window.open(url, "_blank", "noopener,noreferrer");
+      } else
+        setError(
+          "El enlace institucional de Facebook está pendiente de configuración.",
+        );
+      setMenu(false);
+      return;
+    }
+    setTab(id === "comunicacion" ? "evidencias" : id);
     setMenu(false);
     window.history.pushState(null, "", "#" + id);
   }
@@ -242,10 +264,11 @@ export default function Observatory({
   async function refresh() {
     const [a, m] = await Promise.all([
       api<{ activities: Activity[] }>("/api/jornadas"),
-      api<{ assets: Asset[] }>("/api/media"),
+      api<{ assets: Asset[]; sections: string[] }>("/api/media"),
     ]);
     setActivities(a.activities);
     setAssets(m.assets);
+    setSections(m.sections);
   }
   async function saved() {
     await refresh();
@@ -271,6 +294,8 @@ export default function Observatory({
     csvDownload(
       filtered.map((a) => ({
         ID: a.id,
+        PIN: a.pinNumber || "",
+        Envio_WhatsApp: a.pinSentAt || "",
         Fecha: a.date,
         Titulo: a.title,
         Municipio: activityMunicipalities(a).join("; "),
@@ -296,7 +321,7 @@ export default function Observatory({
       "narino360-jornadas.csv",
     );
   }
-  return (
+  const workspace = (
     <div className="app-shell">
       {menu && (
         <button
@@ -331,12 +356,12 @@ export default function Observatory({
             <button
               key={item.id}
               onClick={() => navigate(item.id)}
-              className={tab === item.id ? "active" : ""}
-              aria-current={tab === item.id ? "page" : undefined}
+              className={activeTab === item.id ? "active" : ""}
+              aria-current={activeTab === item.id ? "page" : undefined}
             >
               <item.icon size={18} />
               <span>{item.label}</span>
-              {tab === item.id && <span className="nav-indicator" />}
+              {activeTab === item.id && <span className="nav-indicator" />}
             </button>
           ))}
         </nav>
@@ -445,7 +470,11 @@ export default function Observatory({
             </div>
             <div
               className="heading-actions"
-              hidden={tab === "componentes" || tab === "fonset"}
+              hidden={
+                tab === "observatorio" ||
+                tab === "componentes" ||
+                tab === "fonset"
+              }
             >
               <button className="button secondary" onClick={exportRows}>
                 <ArrowDownToLine size={16} />
@@ -462,6 +491,34 @@ export default function Observatory({
               )}
             </div>
           </div>
+          {communication && (
+            <div
+              className="workspace-tools"
+              role="group"
+              aria-label="Comunicación estratégica"
+            >
+              <button
+                className={
+                  "button " + (tab === "evidencias" ? "primary" : "secondary")
+                }
+                aria-pressed={tab === "evidencias"}
+                onClick={() => navigate("evidencias")}
+              >
+                <Images size={17} />
+                Mural de evidencias
+              </button>
+              <button
+                className={
+                  "button " + (tab === "presentacion" ? "primary" : "secondary")
+                }
+                aria-pressed={tab === "presentacion"}
+                onClick={() => navigate("presentacion")}
+              >
+                <PresentationIcon size={17} />
+                Presentación estratégica
+              </button>
+            </div>
+          )}
           {sessionExpired && (
             <div className="notice error" role="alert">
               <span>Tu sesión expiró. Vuelve a ingresar para continuar.</span>
@@ -497,6 +554,7 @@ export default function Observatory({
           )}
           {tab !== "presentacion" &&
             tab !== "auditoria" &&
+            tab !== "observatorio" &&
             tab !== "componentes" &&
             tab !== "fonset" && (
               <section
@@ -576,7 +634,8 @@ export default function Observatory({
                 </button>
               </section>
             )}
-          {tab !== "componentes" &&
+          {tab !== "observatorio" &&
+            tab !== "componentes" &&
             tab !== "fonset" &&
             since &&
             until &&
@@ -853,6 +912,14 @@ export default function Observatory({
                   <h2>Registro de jornadas</h2>
                   <p>{number(filtered.length)} actividades en la consulta</p>
                 </div>
+                {canEdit && (
+                  <button
+                    className="button secondary"
+                    onClick={() => setModal({ type: "pins" })}
+                  >
+                    Importar PIN de WhatsApp
+                  </button>
+                )}
                 <label className="search-box">
                   <Search size={16} />
                   <input
@@ -1036,16 +1103,18 @@ export default function Observatory({
               onError={setError}
             />
           )}
-          {tab === "componentes" && (
+          {(tab === "componentes" || tab === "observatorio") && (
             <ComponentsHub
-              key={(component ?? "home") + (showImpacts ? "-impactos" : "")}
-              component={component}
+              key={
+                tab + (component ?? "home") + (showImpacts ? "-impactos" : "")
+              }
+              component={tab === "observatorio" ? "Observatorio" : component}
               onSelect={(name) => selectComponent(name)}
               activities={activities}
               assets={assets}
               canEdit={canEdit}
               isAdmin={user.role === "Administrador"}
-              initialImpacts={showImpacts}
+              initialImpacts={tab === "componentes" && showImpacts}
               onCreate={(type, name) =>
                 setModal({
                   type: "activity",
@@ -1088,6 +1157,8 @@ export default function Observatory({
           wide
         >
           <ActivityForm
+            activities={activities}
+            onPins={(rows) => setModal({ type: "pins", rows })}
             activity={modal.activity}
             initialProgram={modal.initialProgram}
             initialRecordType={modal.initialRecordType}
@@ -1204,12 +1275,27 @@ export default function Observatory({
           </a>
         </Modal>
       )}
+      {modal?.type === "pins" && (
+        <PinImport
+          initialRows={modal.rows}
+          activities={activities}
+          onClose={() => setModal(null)}
+          onSaved={saved}
+        />
+      )}
       {modal?.type === "account" && (
         <Modal title="Mi cuenta y acceso" onClose={() => setModal(null)}>
           <Account user={user} />
         </Modal>
       )}
     </div>
+  );
+  return (
+    <PublicationContext
+      value={{ sections, admin: user.role === "Administrador" }}
+    >
+      {workspace}
+    </PublicationContext>
   );
   async function deleteAsset(a: Asset) {
     if (!confirm("¿Eliminar este archivo? Esta acción no se puede deshacer."))
@@ -1287,8 +1373,12 @@ function ActivityDetail({ activity: a }: { activity: Activity }) {
     <div className="activity-detail">
       <span className="program-tag">
         {a.program} · {recordTypeOf(a)}
+        {a.pinNumber && " · PIN " + a.pinNumber}
       </span>
       <div className="detail-meta">
+        {a.pinSentAt && (
+          <span>Envío por WhatsApp · {a.pinSentAt.replace("T", " ")}</span>
+        )}
         <span>
           <MapPin size={15} />
           {activityMunicipalities(a).join(", ")}
@@ -1880,6 +1970,7 @@ function ActivityTable({
                   }
                 >
                   {recordTypeOf(a)}
+                  {a.pinNumber && " · PIN " + a.pinNumber}
                 </span>
                 <small>
                   {compact

@@ -107,8 +107,37 @@ anteriores y nuevos.
   Los límites, los totales municipales y sus registros siguen disponibles; no se usan servidores alternos
   para eludir bloqueos del proveedor.
 - Registro y edición manual, importación JSON de hasta 200 jornadas por operación
-  y extracción asistida de boletines de WhatsApp. La importación valida todas las
-  filas antes de escribir; no sustituye ni deduplica registros existentes.
+  y extracción asistida de boletines de WhatsApp. Desde **Nueva jornada →
+  Asistir carga desde boletín o archivo**, el selector detecta las jornadas
+  listas para confirmar o abre la revisión de PIN. Admite una lista JSON,
+  un objeto o un objeto JSON completo por línea. Las jornadas usan `date`
+  en AAAA-MM-DD. También se admite DD/MM/AAAA en el formulario. Los archivos
+  de jornadas ya preparadas se revisan en la lista antes de confirmar.
+  También se pueden cargar desde **Importar PIN de WhatsApp**. Ambas rutas
+  indican cuántas jornadas se guardarán y cuáles se omitirán por repetición.
+  Si recibes un ZIP, extráelo y selecciona el archivo JSON completo. Copiar
+  una vista previa puede cortar el inicio de la lista o los textos largos.
+  Un error de lectura cancela el lote entero antes de guardar.
+- En **Jornadas y actividades → Importar PIN de WhatsApp**, pega mensajes,
+  selecciona un TXT, un Excel (.xlsx) o una lista JSON con `texto_completo`,
+  `pin_numero` y `campos`. Máximo 200 reportes y 2 MB. En Excel se lee la
+  primera hoja con `Pin N°`, `Texto Completo` y `FECHA`. Puedes completar
+  `MUNICIPIOS` (separados por punto y coma), `COMPONENTE` y `OBJETIVO`.
+  La fecha de actividad admite fechas de Excel, AAAA-MM-DD, DD/MM/AAAA o
+  fechas en español. Para listas como «18, 19 y 20 de octubre de 2026» se
+  propone el primer día y se conserva el período en el resumen. El envío
+  de WhatsApp (`Fecha Envío Chat` en M/D/AA con hora AM/PM o fecha y hora
+  de Excel) se guarda por separado. La fecha de creación la asigna el servidor.
+  Si la numeración difiere del mensaje, prevalece la columna del archivo y
+  se muestra un aviso. Revisa las fechas de ejecución,
+  los municipios, el componente y los resultados. Puedes excluir filas y
+  corregir sugerencias. Solo se envían los registros seleccionados válidos
+  al confirmar. La huella SHA-256 del texto normalizado o la combinación de
+  fecha, título normalizado y conjunto de municipios detectan repeticiones.
+  El número de PIN puede repetirse. El servidor vuelve a comprobar el lote
+  dentro de la transacción. Si hay un conflicto, recarga antes de reintentar.
+- Para habilitar **Facebook**, configura `NEXT_PUBLIC_FACEBOOK_URL` con la URL
+  HTTPS institucional de facebook.com antes de compilar.
 - Extracción por patrones de fecha (AAAA-MM-DD o DD/MM/AAAA), municipio, programa,
   personas, familias, armas y coordenadas explícitas. Requiere revisión humana.
 - Mural HD con selector de 2 a 4 columnas en escritorio, vista ampliada y descarga.
@@ -156,11 +185,17 @@ conserva una referencia decimal, se deben completar las dos coordenadas.
 Los registros anteriores sin tipo se muestran como Actividad. Un editor puede
 reclasificarlos sin duplicarlos, conservando sus datos y archivos asociados.
 
-En **Mural de evidencias** carga fotos o PDF y, opcionalmente, asócialos a una
+En **Comunicación estratégica → Mural de evidencias** carga fotos o PDF y, opcionalmente, asócialos a una
 jornada, municipio y componente. Los filtros de fecha de archivos usan la fecha de
 carga; los de jornadas usan la fecha de ejecución.
 
-En **Componentes → Observatorio → Documentos → Cargar publicación** sube el PDF, elige uno de los seis tipos
+En **Observatorio → Documentos** usa **Editar título y sección** para actualizar
+un PDF sin volver a cargarlo. Administrador y Editor pueden hacerlo. Solo el
+administrador puede crear, renombrar o eliminar secciones compartidas entre los
+componentes. Antes de eliminar una sección hay que mover sus publicaciones.
+«Otros productos» se reserva para documentos que carecen de sección.
+
+En **Cargar publicación** sube el PDF, elige una sección
 e indica la fecha de publicación. Los filtros usan esa fecha, independientemente
 del día en que se cargó el archivo. El selector **Componente del archivo** permite
 publicarlo en cualquiera de los cinco componentes. Los boletines anteriores sin
@@ -175,7 +210,7 @@ El proceso de compilación prepara el worker y las fuentes de PDF.js en
 El despliegue en Render debe seguir ejecutando `npm ci --include=dev && npm run
 build`. No requiere modificar el disco persistente ni volver a cargar documentos.
 
-En **Presentación estratégica → Cargar diapositivas** sube imágenes, preferiblemente
+En **Comunicación estratégica → Presentación estratégica → Cargar diapositivas** sube imágenes, preferiblemente
 16:9. Si tu presentación está en PowerPoint o PDF, exporta primero sus páginas a
 imágenes. Puedes seleccionar las 54 diapositivas de una presentación en una sola
 operación (máximo 100). Nómbralas `01_portada.jpg`, `02_contexto.jpg`, etc.; el
@@ -219,7 +254,9 @@ Incluye:
   `registro_accesos_usuarios` y `registro_invitados`, además de `impactos_informes`
   `donacion_entregas`, `donacion_entrega_jornadas` y `fonset_proyectos`.
 - `media.json` y `media/`, con el catálogo de archivos y sus contenidos. La galería
-  no requiere tablas de imágenes ni enlaces externos para almacenar sus archivos.
+  lee los catálogos antiguos en forma de lista. Al guardar, escribe un objeto con
+  `assets` y `sections` en una única operación. Conserva una copia del catálogo
+  antes de actualizar si prevés volver a una versión anterior.
 
 El servidor de producción requiere HTTPS para las cookies seguras. Detrás de un
 proxy configura `APP_ORIGIN` con el origen público exacto (esquema y dominio, sin

@@ -66,6 +66,9 @@ test("Funcionario registra jornada, carga evidencias y usa el carrusel", async (
   ).toBeVisible();
   await expect(page.locator(".territory-marker")).toBeVisible();
   await page
+    .getByRole("button", { name: "Comunicación estratégica", exact: true })
+    .click();
+  await page
     .getByRole("button", { name: "Mural de evidencias", exact: true })
     .click();
   await page.getByRole("button", { name: "Cargar fotografías" }).click();
@@ -92,6 +95,9 @@ test("Funcionario registra jornada, carga evidencias y usa el carrusel", async (
   await page.getByRole("button", { name: "Ver en alta definición" }).click();
   await expect(dialog.locator("img")).toBeVisible();
   await dialog.getByRole("button", { name: "Cerrar", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Comunicación estratégica", exact: true })
+    .click();
   await page
     .getByRole("button", { name: "Presentación estratégica", exact: true })
     .click();
@@ -182,6 +188,9 @@ test("Invitado consulta desde móvil sin opciones de escritura", async ({
     ),
   ).toBe(true);
   await page.getByRole("button", { name: "Abrir navegación" }).click();
+  await page
+    .getByRole("button", { name: "Comunicación estratégica", exact: true })
+    .click();
   await page
     .getByRole("button", { name: "Mural de evidencias", exact: true })
     .click();
@@ -639,6 +648,9 @@ test("Las diapositivas grandes se rechazan antes de subir y un JPEG válido se g
     .fill("Clave-Solo-Pruebas-2026");
   await page.getByRole("button", { name: "Ingresar al observatorio" }).click();
   await page
+    .getByRole("button", { name: "Comunicación estratégica", exact: true })
+    .click();
+  await page
     .getByRole("button", { name: "Presentación estratégica", exact: true })
     .click();
   await page
@@ -695,6 +707,9 @@ test("Una respuesta perdida se confirma sin repetir la subida; un corte previo c
     .getByLabel("Contraseña", { exact: true })
     .fill("Clave-Solo-Pruebas-2026");
   await page.getByRole("button", { name: "Ingresar al observatorio" }).click();
+  await page
+    .getByRole("button", { name: "Comunicación estratégica", exact: true })
+    .click();
   await page
     .getByRole("button", { name: "Presentación estratégica", exact: true })
     .click();
@@ -776,6 +791,9 @@ test("54 diapositivas se ordenan, se preparan y se reanudan tras perder una conf
     .getByLabel("Contraseña", { exact: true })
     .fill("Clave-Solo-Pruebas-2026");
   await page.getByRole("button", { name: "Ingresar al observatorio" }).click();
+  await page
+    .getByRole("button", { name: "Comunicación estratégica", exact: true })
+    .click();
   await page
     .getByRole("button", { name: "Presentación estratégica", exact: true })
     .click();
@@ -950,6 +968,7 @@ test("El administrador crea una cuenta Consulta y el funcionario navega sin cont
   for (const tab of [
     "FONSET",
     "Jornadas y actividades",
+    "Comunicación estratégica",
     "Mural de evidencias",
     "Presentación estratégica",
     "Componentes",
@@ -964,6 +983,9 @@ test("El administrador crea una cuenta Consulta y el funcionario navega sin cont
       page.getByText("Importar jornadas", { exact: true }),
     ).toHaveCount(0);
   }
+  await page
+    .getByRole("button", { name: "Comunicación estratégica", exact: true })
+    .click();
   await page
     .getByRole("button", { name: "Presentación estratégica", exact: true })
     .click();
@@ -1601,16 +1623,32 @@ test("acciones y recurrencia municipal conservan los 36 registros sin inventar l
     .getByRole("button", { name: "Mapa de calor", exact: true })
     .click();
   await expect(markers).toHaveCount(0);
-  await expect(page.locator('path[data-municipality="Pasto"]')).toHaveAttribute(
-    "fill",
-    "#DA1C24",
-  );
-  await expect(
-    page.locator('path[data-municipality="Tumaco"]'),
-  ).toHaveAttribute("fill", "#FFD500");
-  await expect(
-    page.locator('path[data-municipality="Ipiales"]'),
-  ).toHaveAttribute("fill", "#FFFFFF");
+  const heat = page.locator("canvas.leaflet-heatmap-layer");
+  await expect(heat).toBeVisible();
+  const pixels = await heat.evaluate((el: HTMLCanvasElement) => {
+    const data = el
+      .getContext("2d")!
+      .getImageData(0, 0, el.width, el.height).data;
+    let green = false,
+      red = false,
+      fade = false;
+    for (let i = 0; i < data.length; i += 4) {
+      if (data[i + 3] > 120 && data[i + 1] > data[i]) green = true;
+      if (data[i + 3] > 200 && data[i] > 180 && data[i + 1] < 60) red = true;
+      if (data[i + 3] > 0 && data[i + 3] < 100) fade = true;
+    }
+    return { green, red, fade };
+  });
+  expect(pixels).toEqual({ green: true, red: true, fade: true });
+  for (const [city, count] of [
+    ["Pasto", "28"],
+    ["Tumaco", "8"],
+    ["Ipiales", "0"],
+  ]) {
+    await expect(
+      page.locator('path[data-municipality="' + city + '"]'),
+    ).toHaveAttribute("data-action-count", count);
+  }
   await expect(page.locator(".map-record-count")).toContainText(
     "36 acciones · 2 de 64 municipios",
   );
@@ -2073,7 +2111,7 @@ test("Una actividad de Banco de Alimentos cubre nueve municipios, cuenta una sol
     ).toHaveAttribute("data-action-count", "1");
     await expect(
       page.locator('path[data-municipality="' + name + '"]'),
-    ).toHaveAttribute("fill", "#80BEFF");
+    ).toHaveAttribute("fill-opacity", "0");
   }
   await expect(page.locator('path[data-municipality="Pasto"]')).toHaveAttribute(
     "data-action-count",
@@ -2404,4 +2442,205 @@ test("FONSET registra, consulta y edita proyectos con costos COP y conserva el a
     before,
   );
   expect(errors).toEqual([]);
+});
+
+test("Menú, gestión de boletines y revisión de pines de WhatsApp", async ({
+  page,
+}) => {
+  await page.goto("/acceso");
+  await page.getByLabel("Usuario", { exact: true }).fill("admin-prueba");
+  await page
+    .getByLabel("Contraseña", { exact: true })
+    .fill("Clave-Solo-Pruebas-2026");
+  await page.getByRole("button", { name: "Ingresar al observatorio" }).click();
+  const nav = page.getByRole("navigation", { name: "Navegación principal" });
+  await expect(nav.getByRole("button")).toHaveText([
+    "Vista general",
+    "Observatorio",
+    "FONSET",
+    "Componentes",
+    "Jornadas y actividades",
+    "Comunicación estratégica",
+    "Facebook",
+  ]);
+  await nav.getByText("Observatorio").click();
+  await page.getByText("Administrar secciones", { exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Nueva sección").fill("Boletines regionales");
+  await dialog.getByText("Crear sección").click();
+  await expect(dialog).not.toBeVisible();
+  await page
+    .getByRole("button", { name: "Cargar publicación", exact: true })
+    .click();
+  await dialog
+    .getByLabel("Título", { exact: true })
+    .fill("Boletín para editar");
+  await dialog
+    .getByLabel("Tipo de publicación", { exact: true })
+    .selectOption("Boletín diario");
+  await dialog.getByLabel("Fecha de publicación").fill("2026-08-01");
+  await dialog.locator('input[type="file"]').setInputFiles({
+    name: "edicion.pdf",
+    mimeType: "application/pdf",
+    buffer: Buffer.from("%PDF-1.4\n%%EOF"),
+  });
+  await dialog.getByText("Cargar archivos", { exact: true }).click();
+  await expect(dialog).not.toBeVisible();
+  await page
+    .locator(".publication-card")
+    .filter({ hasText: "Boletín para editar" })
+    .getByText("Editar título y sección", { exact: true })
+    .click();
+  await dialog
+    .getByLabel("Título de publicación")
+    .fill("Boletín regional actualizado");
+  await dialog
+    .getByRole("combobox", { name: "Sección", exact: true })
+    .selectOption("Boletines regionales");
+  await dialog.getByText("Guardar cambios").click();
+  await expect(dialog).not.toBeVisible();
+  await page.reload();
+  await expect(
+    page
+      .locator(".publication-card")
+      .filter({ hasText: "Boletín regional actualizado" }),
+  ).toContainText("Boletines regionales");
+  await nav.getByText("Jornadas y actividades").click();
+  const pin =
+    "📌 PIN INFORMATIVO 88\n● FECHA: 5 de enero de 2026\n● LUGAR: Pasto y Tumaco\n● ACTIVIDAD: Jornada regional PISCC\n● OBJETIVO: Apoyo\n● RESULTADOS: Encuentro regional";
+  async function preview() {
+    await page.getByText("Importar PIN de WhatsApp").click();
+    await dialog.getByLabel("Mensajes de WhatsApp").fill(pin + "\n" + pin);
+    await dialog.getByText("Revisar reportes").click();
+  }
+  await preview();
+  await expect(dialog.getByRole("status")).toContainText("1 de 2 listos");
+  await expect(dialog.getByLabel("Quitar Pasto")).toBeVisible();
+  await expect(dialog.getByLabel("Quitar Tumaco")).toBeVisible();
+  await dialog.getByLabel("Añadir municipio").selectOption("Ipiales");
+  page.once("dialog", (d) => d.accept());
+  await dialog.getByText("Importar 1 seleccionados").click();
+  await expect(dialog).not.toBeVisible();
+  await expect(
+    page.getByText("Jornada regional PISCC", { exact: true }),
+  ).toHaveCount(1);
+  await preview();
+  await expect(dialog.getByRole("status")).toHaveText(
+    "0 de 2 listos · 2 duplicados",
+  );
+});
+
+test("Nueva jornada distingue jornadas, PIN y archivos dañados sin guardar ni reutilizar la carga anterior", async ({
+  page,
+}) => {
+  await page.goto("/acceso");
+  await page.getByLabel("Usuario", { exact: true }).fill("admin-prueba");
+  await page
+    .getByLabel("Contraseña", { exact: true })
+    .fill("Clave-Solo-Pruebas-2026");
+  await page.getByRole("button", { name: "Ingresar al observatorio" }).click();
+  await page
+    .getByRole("button", { name: "Nueva jornada", exact: true })
+    .click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByText("Asistir carga desde boletín o archivo").click();
+  const load = (text: string) =>
+    dialog.locator("input[type=file]").setInputFiles({
+      name: "reporte.json",
+      mimeType: "application/json",
+      buffer: Buffer.from(text),
+    });
+  const item = {
+    title: "Taller de revisión",
+    date: "05/12/2026",
+    municipality: "Pasto",
+    program: "PISCC",
+    people: null,
+    families: 0,
+    weaponsSeized: 0,
+    weaponsVoluntary: 0,
+    objective: "Revisar",
+    summary: "Se revisó el reporte",
+  };
+  await load(JSON.stringify([item]));
+  await expect(dialog.getByText("1 jornada validada")).toBeVisible();
+  await dialog.getByText("Revisar jornadas del archivo").click();
+  await expect(dialog.getByText(/2026-12-05 · Taller/)).toBeVisible();
+  await load(JSON.stringify(item) + " texto de más");
+  await expect(dialog.getByRole("alert")).toContainText("JSON válido");
+  await expect(dialog.getByText("Confirmar importación")).toHaveCount(0);
+  await load(
+    JSON.stringify([
+      {
+        pin_numero: 30,
+        texto_completo: "PIN INFORMATIVO 30",
+        campos: {
+          FECHA: "3 de octubre de 2026",
+          LUGAR: "Pasto",
+          ACTIVIDAD: "Taller de revisión",
+          OBJETIVO: "Revisar",
+          RESULTADOS: "Se revisó el reporte",
+          COMPONENTE: "PISCC",
+        },
+      },
+    ]),
+  );
+  await expect(dialog.getByRole("status")).toContainText("1 de 1 listos");
+  await expect(dialog.getByLabel("Título del registro")).toHaveValue(
+    item.title,
+  );
+  await expect(dialog.locator("input[type=date]")).toHaveValue("2026-10-03");
+  await expect(dialog.getByLabel("Resumen operativo y resultados")).toHaveValue(
+    item.summary,
+  );
+  await expect(dialog.getByLabel("Quitar Pasto")).toBeVisible();
+});
+
+test("La carga de PIN valida el archivo de jornadas, omite repeticiones y rechaza fragmentos", async ({
+  page,
+}) => {
+  await page.goto("/acceso");
+  await page.getByLabel("Usuario", { exact: true }).fill("admin-prueba");
+  await page
+    .getByLabel("Contraseña", { exact: true })
+    .fill("Clave-Solo-Pruebas-2026");
+  await page.getByRole("button", { name: "Ingresar al observatorio" }).click();
+  await page
+    .getByRole("button", { name: "Jornadas y actividades", exact: true })
+    .click();
+  const dialog = page.getByRole("dialog");
+  const item = {
+    title: "Validación de carga masiva",
+    date: "2026-12-05",
+    municipality: "Pasto",
+    program: "PISCC",
+    people: null,
+    families: 0,
+    weaponsSeized: 0,
+    weaponsVoluntary: 0,
+    objective: "Revisión",
+    summary: "Prueba de lote",
+  };
+  const upload = async (text: string) =>
+    dialog
+      .locator("input[type=file]")
+      .setInputFiles({
+        name: "chat_pines_extraidos.json",
+        mimeType: "application/json",
+        buffer: Buffer.from(text),
+      });
+  const open = () => page.getByText("Importar PIN de WhatsApp").click();
+  await open();
+  await upload("  },\n  " + JSON.stringify(item) + "]");
+  await expect(dialog.getByRole("alert")).toContainText("Falta el inicio");
+  await expect(dialog.getByText("Confirmar importación")).toHaveCount(0);
+  await upload(JSON.stringify([item, item]));
+  await expect(
+    dialog.getByText(/Por importar · 1 · Repetidas que se omitirán · 1/),
+  ).toBeVisible();
+  await dialog.getByText("Confirmar importación").click();
+  await expect(dialog).not.toBeVisible();
+  await open();
+  await upload(JSON.stringify([item]));
+  await expect(dialog.getByText("Confirmar importación")).toBeDisabled();
 });

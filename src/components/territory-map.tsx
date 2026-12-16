@@ -4,9 +4,9 @@ import type { FeatureCollection } from "geojson";
 import {
   cartography,
   componentRing,
-  recurrenceColor,
   type MunicipalSummary,
 } from "@/lib/municipal-map";
+import { mountHeat } from "./municipal-heat";
 import { createOsmLayer } from "./osm-layer";
 import "leaflet/dist/leaflet.css";
 
@@ -77,11 +77,11 @@ export default function TerritoryMap({
             weight: 1.1,
             opacity: 1,
             fillColor: heat
-              ? recurrenceColor(summary.records.length)
+              ? "transparent"
               : summary.records.length
                 ? "#b5ddb9"
                 : "#FFFFFF",
-            fillOpacity: heat ? 0.88 : 0.78,
+            fillOpacity: heat ? 0 : 0.78,
           };
         },
         onEachFeature: (feature, layer) => {
@@ -119,6 +119,7 @@ export default function TerritoryMap({
       // assigning accessible names and selection/keyboard behavior.
       const bounds = geometry.getBounds();
       map.fitBounds(bounds, { padding: [18, 18], animate: false });
+      const removeHeat = heat ? mountHeat(map, summaries) : undefined;
       const markers: { marker: import("leaflet").Marker; name: string }[] = [];
       if (!heat)
         summaries
@@ -195,6 +196,7 @@ export default function TerritoryMap({
       observer.observe(element.current);
       cleanup = () => {
         observer.disconnect();
+        removeHeat?.();
         updateSelection.current = () => {};
         basemap.dispose();
         map.stop();

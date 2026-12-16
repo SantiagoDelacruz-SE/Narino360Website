@@ -3,7 +3,13 @@ import { mkdirSync, writeFileSync, unlinkSync, existsSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import sharp from "sharp";
 import { imageTask, previewBuffer, thumbnailPath } from "@/lib/images";
-import { readAssets, writeAssets, mediaDir, assetPath } from "@/lib/media";
+import {
+  readCatalog,
+  readAssets,
+  writeAssets,
+  mediaDir,
+  assetPath,
+} from "@/lib/media";
 import { audit, db } from "@/lib/db";
 import {
   body,
@@ -15,6 +21,7 @@ import {
 } from "@/lib/http";
 import {
   AppError,
+  normalize,
   textField,
   publicationMetadata,
   COMPONENTS,
@@ -25,7 +32,7 @@ export const runtime = "nodejs";
 export async function GET() {
   try {
     await identity();
-    return NextResponse.json({ assets: readAssets() });
+    return NextResponse.json(readCatalog());
   } catch (e) {
     return errorResponse(e);
   }
@@ -137,12 +144,15 @@ export async function POST(request: Request) {
         !db().prepare("SELECT id FROM jornadas WHERE id=?").get(activityId))
     )
       throw new AppError("Jornada asociada no válida.");
-    const metadata =
+    const metadata: Pick<Asset, "publicationType" | "publicationDate"> =
       kind === "publicacion"
-        ? publicationMetadata({
-            publicationType: data.get("publicationType"),
-            publicationDate: data.get("publicationDate"),
-          })
+        ? publicationMetadata(
+            {
+              publicationType: data.get("publicationType"),
+              publicationDate: data.get("publicationDate"),
+            },
+            readCatalog().sections,
+          )
         : {};
     trace("received", { kind, bytes: file.size });
     const id = randomUUID(),
@@ -197,6 +207,11 @@ export async function POST(request: Request) {
     // the single service process that owns this disk.
     const concurrent = previousUpload();
     if (concurrent) return reusedResponse(concurrent);
+    if (
+      metadata.publicationType &&
+      !readCatalog().sections.includes(metadata.publicationType)
+    )
+      throw new AppError("Las secciones cambiaron. Actualiza la página.", 409);
     phase = "persisting";
     trace("persisting", { bytes: encoded.length });
     mkdirSync(mediaDir, { recursive: true, mode: 0o700 });
@@ -304,6 +319,81 @@ export async function DELETE(request: Request) {
       if (existsSync(preview)) unlinkSync(preview);
     });
     audit(actor(user), user.role, "archivo.eliminado", asset.id);
+    return NextResponse.json({ ok: true });
+  } catch (e) {
+    return errorResponse(e);
+  }
+}
+
+export async function PATCH(request: Request) {
+  try {
+    sameOrigin(request);
+    const user = await editor();
+    const value = await body(request);
+    const { assets, sections } = readCatalog();
+    const publications = assets.filter(
+      (a) => a.kind === "publicacion" || a.kind === "documento",
+    );
+    if (value.action === "edit") {
+      const asset = publications.find((a) => a.id === value.id);
+      if (!asset) throw new AppError("Publicación no encontrada.", 404);
+      asset.title = textField(value.title, "Título", 200);
+      if (value.section !== undefined) {
+        if (!sections.includes(value.section))
+          throw new AppError("Sección no válida.");
+        asset.publicationType = value.section;
+      }
+    } else {
+      if (user.role !== "Administrador")
+        throw new AppError(
+          "Solo administración puede gestionar secciones.",
+          403,
+        );
+      const index =
+        value.action === "create" ? -1 : sections.indexOf(value.section);
+      if (
+        value.action !== "create" &&
+        (index < 0 || value.section === "Otros productos")
+      )
+        throw new AppError("Sección no válida o reservada.");
+      const members = publications.filter(
+        (a) => a.publicationType === value.section,
+      );
+      if (value.action === "delete") {
+        if (members.length)
+          throw new AppError(
+            "Mueve primero las publicaciones de esta sección.",
+            409,
+          );
+        sections.splice(index, 1);
+      } else if (value.action === "create" || value.action === "rename") {
+        const name = textField(value.name, "Nombre", 80).replace(/\s+/g, " ");
+        if (
+          sections.some(
+            (s, i) => i !== index && normalize(s) === normalize(name),
+          )
+        )
+          throw new AppError("Ya existe una sección con ese nombre.");
+        if (value.action === "create") {
+          if (sections.length >= 50) throw new AppError("Máximo 50 secciones.");
+          sections.push(name);
+        } else {
+          sections[index] = name;
+          for (const asset of members) asset.publicationType = name;
+        }
+      } else throw new AppError("Operación no válida.");
+    }
+    writeAssets(assets, sections);
+    audit(
+      actor(user),
+      user.role,
+      "publicaciones." + value.action,
+      value.action === "edit"
+        ? value.id
+        : value.action === "create"
+          ? value.name
+          : value.section,
+    );
     return NextResponse.json({ ok: true });
   } catch (e) {
     return errorResponse(e);

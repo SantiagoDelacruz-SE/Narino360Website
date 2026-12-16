@@ -1,5 +1,7 @@
 "use client";
-import { useMemo, useState } from "react";
+import Modal from "./modal";
+import { PublicationContext } from "./publication-context";
+import { useContext, useMemo, useState } from "react";
 import {
   ArrowDownToLine,
   BookOpen,
@@ -11,12 +13,7 @@ import {
   Trash2,
   Eye,
 } from "lucide-react";
-import {
-  PUBLICATION_TYPES,
-  normalize,
-  type Asset,
-  type Component,
-} from "@/lib/domain";
+import { normalize, type Asset, type Component } from "@/lib/domain";
 import { api, number } from "./api";
 
 const dateLabel = (value: string) =>
@@ -43,6 +40,10 @@ export default function Publications({
   onPreview: (asset: Asset) => void;
   component?: Component;
 }) {
+  const { sections, admin } = useContext(PublicationContext);
+  const [editing, setEditing] = useState<Asset | null>(null);
+  const [managing, setManaging] = useState(false);
+  const [message, setMessage] = useState("");
   const [type, setType] = useState(""),
     [query, setQuery] = useState(""),
     [since, setSince] = useState(""),
@@ -77,6 +78,24 @@ export default function Publications({
     [publications, type, query, since, until],
   );
   const active = Boolean(type || query || since || until);
+  async function patch(change: Record<string, string>) {
+    setBusy(true);
+    setMessage("");
+    try {
+      await api("/api/media", {
+        method: "PATCH",
+        body: JSON.stringify(change),
+      });
+      await onRefresh();
+      if (change.action !== "edit" || change.section !== type) setType("");
+      setEditing(null);
+      setManaging(false);
+    } catch (e) {
+      setMessage((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
   async function remove(asset: Asset) {
     if (
       !window.confirm(
@@ -101,6 +120,116 @@ export default function Publications({
   }
   return (
     <section className="publications-section">
+      {(editing || managing) && (
+        <Modal
+          title={editing ? "Editar publicación" : "Administrar secciones"}
+          onClose={() => {
+            if (!busy) {
+              setEditing(null);
+              setManaging(false);
+              setMessage("");
+            }
+          }}
+        >
+          {message && (
+            <p role="alert" className="notice error">
+              {message}
+            </p>
+          )}
+          {editing ? (
+            <form
+              className="catalog-form"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const data = new FormData(e.currentTarget);
+                void patch({
+                  action: "edit",
+                  id: editing.id,
+                  title: String(data.get("title")),
+                  section: String(data.get("section")),
+                });
+              }}
+            >
+              <label>
+                Título de publicación
+                <input
+                  name="title"
+                  maxLength={200}
+                  defaultValue={editing.title}
+                  required
+                  autoFocus
+                />
+              </label>
+              <label>
+                Sección
+                <select
+                  name="section"
+                  defaultValue={editing.publicationType || "Otros productos"}
+                >
+                  {sections.map((s) => (
+                    <option key={s}>{s}</option>
+                  ))}
+                </select>
+              </label>
+              <button disabled={busy} className="button primary">
+                Guardar cambios
+              </button>
+            </form>
+          ) : (
+            <div className="catalog-form">
+              <p>
+                Las secciones se comparten entre componentes. Para eliminar una,
+                mueve antes sus publicaciones. Otros productos se reserva para
+                documentos sin categoría.
+              </p>
+              {["", ...sections.filter((s) => s !== "Otros productos")].map(
+                (section) => (
+                  <form
+                    key={section}
+                    className="workspace-tools"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      void patch({
+                        action: section ? "rename" : "create",
+                        section,
+                        name: String(new FormData(e.currentTarget).get("name")),
+                      });
+                    }}
+                  >
+                    <input
+                      aria-label={
+                        section ? "Nombre de " + section : "Nueva sección"
+                      }
+                      placeholder="Nueva sección"
+                      name="name"
+                      maxLength={80}
+                      required
+                      defaultValue={section}
+                    />
+                    <button className="button secondary" disabled={busy}>
+                      {section ? "Renombrar" : "Crear sección"}
+                    </button>
+                    {section && (
+                      <button
+                        type="button"
+                        aria-label={"Eliminar sección " + section}
+                        className="icon-button"
+                        disabled={busy}
+                        onClick={() => {
+                          if (confirm("¿Eliminar la sección " + section + "?"))
+                            void patch({ action: "delete", section });
+                        }}
+                      >
+                        <Trash2 size={16} />
+                      </button>
+                    )}
+                  </form>
+                ),
+              )}
+            </div>
+          )}
+        </Modal>
+      )}
       <div className="publication-intro">
         <div className="publication-intro-icon">
           <BookOpen size={30} />
@@ -130,6 +259,14 @@ export default function Publications({
             productos institucionales.
           </p>
         </div>
+        {admin && (
+          <button
+            className="button secondary"
+            onClick={() => setManaging(true)}
+          >
+            Administrar secciones
+          </button>
+        )}
         {canEdit && (
           <button className="button primary" onClick={onUpload}>
             <Plus size={17} />
@@ -142,7 +279,7 @@ export default function Publications({
         role="group"
         aria-label="Categorías de publicaciones"
       >
-        {PUBLICATION_TYPES.map((category, i) => (
+        {sections.map((category, i) => (
           <button
             key={category}
             className={
@@ -157,8 +294,9 @@ export default function Publications({
             <span>{category}</span>
             <strong>
               {
-                publications.filter((a) => a.publicationType === category)
-                  .length
+                publications.filter(
+                  (a) => (a.publicationType || "Otros productos") === category,
+                ).length
               }
             </strong>
           </button>
@@ -186,7 +324,7 @@ export default function Publications({
             onChange={(e) => setType(e.target.value)}
           >
             <option value="">Todos los tipos</option>
-            {PUBLICATION_TYPES.map((t) => (
+            {sections.map((t) => (
               <option key={t}>{t}</option>
             ))}
           </select>
@@ -256,6 +394,14 @@ export default function Publications({
                   {dateLabel(asset.publicationDate || asset.createdAt)}
                 </p>
                 <h3>{asset.title}</h3>
+                {canEdit && (
+                  <button
+                    className="text-button"
+                    onClick={() => setEditing(asset)}
+                  >
+                    Editar título y sección
+                  </button>
+                )}
                 <p className="publication-description">
                   {asset.caption ||
                     "Publicación institucional del Observatorio de Paz, Seguridad y Convivencia."}

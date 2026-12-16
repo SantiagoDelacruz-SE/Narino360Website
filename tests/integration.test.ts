@@ -330,6 +330,14 @@ test("Registro, edición, persistencia y consulta de jornadas", async () => {
   );
 });
 test("Importación valida todo antes de insertar y rechaza números o JSON inválidos", async () => {
+  const repeated = await request(
+    "/api/jornadas",
+    "POST",
+    [{ ...activity, title: "No guardar parcialmente" }, activity],
+    editor,
+  );
+  assert.equal(repeated.status, 409);
+  assert.equal(db.listActivities().length, 1);
   assert.equal(
     (
       await request(
@@ -610,6 +618,37 @@ test("El Observatorio guarda las seis categorías y permite descargas privadas d
   );
   const { readAssets } = await import("../src/lib/media");
   assert.equal(readAssets().filter((a) => a.kind === "publicacion").length, 6);
+  const patch = async (data: unknown, session = admin) =>
+    (await request("/api/media", "PATCH", data, session)).status;
+  const create = { action: "create", name: "Regional" };
+  assert.equal(await patch(create, editor), 403);
+  assert.equal(await patch(create), 200);
+  assert.equal(await patch(create), 400);
+  const edit = {
+    action: "edit",
+    id: ids[0],
+    title: "Título breve",
+    section: "Regional",
+  };
+  assert.equal(await patch(edit, cookie), 403);
+  assert.equal(await patch(edit, editor), 200);
+  assert.equal(await patch({ action: "delete", section: "Regional" }), 409);
+  assert.equal(
+    await patch({ action: "rename", section: "Regional", name: "Local" }),
+    200,
+  );
+  const renamed = readAssets().find((a) => a.id === ids[0])!;
+  assert.equal(renamed.title, "Título breve");
+  assert.equal(renamed.publicationType, "Local");
+  assert.equal(
+    renamed.filename,
+    assets.find((a: Asset) => a.id === ids[0]).filename,
+  );
+  assert.equal(
+    await patch({ ...edit, section: "Boletín diario" }, editor),
+    200,
+  );
+  assert.equal(await patch({ action: "delete", section: "Local" }), 200);
   for (const id of ids)
     assert.equal(
       (await request("/api/media", "DELETE", { id }, editor)).status,
@@ -1990,4 +2029,148 @@ test("Un fallo de auditoría revierte la creación del proyecto FONSET", async (
   } finally {
     database.exec("DROP TRIGGER fonset_fallo_auditoria");
   }
+});
+
+test("Los pines permiten repetir números, excluyen duplicados y se guardan en una sola transacción", async () => {
+  const { parsePins, validatePin } = await import("../src/lib/pins");
+  const raw =
+    "📌 PIN INFORMATIVO 45\n● FECHA: 19 de noviembre de 2026\n● LUGAR: Pasto, Ipiales y Tumaco, Nariño\n● ACTIVIDAD: Encuentro PISCC\n● OBJETIVO: Coordinación\n● RESULTADOS: Seguimiento";
+  const rows = await parsePins(
+    JSON.stringify([
+      { pin_numero: 45, texto_completo: raw },
+      { pin_numero: 45, texto_completo: raw.replace("19 de", "20 de") },
+    ]),
+  );
+  const pins = rows.map((r) => validatePin(r.draft));
+  assert.deepEqual(pins[0].municipalities?.sort(), [
+    "Ipiales",
+    "Pasto",
+    "Tumaco",
+  ]);
+  assert.equal(pins[0].date, "2026-11-19");
+  assert.equal(pins[1].date, "2026-11-20");
+  const chat = await parsePins(
+    "[19/11/26, 8:15:00 AM] Persona: " +
+      raw +
+      "\n[19/11/26, 8:20:00 AM] Persona: Hola\n[20/11/26, 9:00:00 AM] Persona: " +
+      raw,
+  );
+  assert.equal(chat.length, 2);
+  assert.equal(chat[0].draft.pinHash, pins[0].pinHash);
+  const save = (pins: unknown[]) =>
+    request("/api/jornadas", "POST", { pins }, admin);
+  const before = db.listActivities().length;
+  assert.equal((await save([pins[0], pins[0]])).status, 409);
+  assert.equal(db.listActivities().length, before);
+  assert.equal((await save(pins)).status, 201);
+  assert.equal((await save([{ ...pins[0], title: "Cambio" }])).status, 409);
+  assert.equal(
+    (await save([{ ...pins[0], pinHash: "a".repeat(64) }])).status,
+    409,
+  );
+  assert.equal(db.listActivities().length, before + 2);
+});
+
+test("Excel separa las fechas de ejecución y envío sin desplazar días ni duplicar jornadas", async () => {
+  const { activityDates, chatTimestamp } = await import("../src/lib/pin-dates");
+  const { sheetPins } = await import("../src/lib/pin-sheet");
+  const { parsePins, validatePin } = await import("../src/lib/pins");
+  assert.deepEqual(activityDates("3 Octubre 2026"), ["2026-10-03"]);
+  assert.deepEqual(activityDates("18,19 Y 20 de octubre 2026"), [
+    "2026-10-18",
+    "2026-10-19",
+    "2026-10-20",
+  ]);
+  assert.deepEqual(activityDates("23,24, de octubre 2026"), [
+    "2026-10-23",
+    "2026-10-24",
+  ]);
+  assert.deepEqual(activityDates("14  Diciembre de 2026."), ["2026-12-14"]);
+  assert.deepEqual(activityDates("31/02/2026"), []);
+  assert.deepEqual(activityDates("2026-02-29"), []);
+  assert.deepEqual(activityDates("10/08/2026"), ["2026-08-10"]);
+  assert.equal(chatTimestamp("10/8/26, 8:49:33 AM"), "2026-10-08T08:49:33");
+  assert.equal(chatTimestamp("11/4/26, 12:13:02 PM"), "2026-11-04T12:13:02");
+  assert.equal(chatTimestamp("12/14/26, 12:04:54 AM"), "2026-12-14T00:04:54");
+  const sheet = sheetPins([
+    [
+      "Pin N°",
+      "Fecha Envío Chat",
+      "Texto Completo",
+      "FECHA",
+      "ACTIVIDAD",
+      "OBJETIVO",
+      "MUNICIPIOS",
+      "COMPONENTE",
+    ],
+    [
+      34,
+      "10/19/26, 2:49:26 PM",
+      "PIN INFORMATIVO 34",
+      "18,19 Y 20 de octubre 2026",
+      "Feria de servicios",
+      "Encuentro",
+      "Pasto; Ipiales",
+      "Acción Unificada",
+    ],
+    [
+      46,
+      new Date("2026-11-23T08:44:54Z"),
+      "PIN INFORMATIVO N.º 45",
+      new Date("2026-11-20T00:00:00Z"),
+      "Jornada",
+      "Apoyo",
+      "Pasto",
+      "PISCC",
+    ],
+  ]);
+  const rows = await parsePins(JSON.stringify(sheet));
+  assert.equal(rows.length, 2);
+  const [a, b] = rows.map((r) => validatePin(r.draft));
+  assert.equal(a.pinSentAt, "2026-10-19T14:49:26");
+  assert.equal(a.date, "2026-10-18");
+  assert.match(a.summary, /18,19 Y 20/);
+  assert.deepEqual(a.municipalities, ["Pasto", "Ipiales"]);
+  assert.equal(b.date, "2026-11-20");
+  assert.equal(b.pinSentAt, "2026-11-23T08:44:54");
+  assert.equal(b.pinNumber, "46");
+  assert.equal(rows[1].sourceNumber, "45");
+  assert.throws(() => sheetPins([["FECHA"]]));
+});
+
+test("El archivo de jornadas admite JSON por líneas y rechaza errores con su ubicación", async () => {
+  const { readActivityFile } = await import("../src/lib/activity-import");
+  const read = (value: string) =>
+    readActivityFile(new File([value], "jornadas.json"));
+  const raw = JSON.stringify({ ...activity, date: "15/10/2026" });
+  const result = await read("\ufeff" + raw + "\r\n" + raw);
+  assert.deepEqual(
+    result.activities?.map((a) => a.date),
+    ["2026-10-15", "2026-10-15"],
+  );
+  await assert.rejects(read(raw + "\n{incompleto"), /línea 2/);
+  await assert.rejects(read(raw + "basura"), /JSON válido/);
+  await assert.rejects(
+    read(JSON.stringify([{ ...activity, date: "31/04/2026" }])),
+    /Registro 1/,
+  );
+});
+
+test("Un fragmento de la vista previa no se interpreta como una carga completa", async () => {
+  const { readActivityFile, readActivityText } =
+    await import("../src/lib/activity-import");
+  const fragment = '  },\r\n  {\r\n    "recordType": "Operativo"\r\n  }\r\n]';
+  await assert.rejects(
+    readActivityFile(new File([fragment], "chat_pines_extraidos.json")),
+    /Falta el inicio/,
+  );
+  await assert.rejects(readActivityText(fragment), /Falta el inicio/);
+  await assert.rejects(
+    readActivityText('[{\n    "summary": "' + "x".repeat(984) + "\n}]"),
+    /línea 2/,
+  );
+  const chat = await readActivityText(
+    "[10/12/26, 10:00:00 AM] Equipo: PIN INFORMATIVO 1\nFECHA: 3 octubre 2026",
+  );
+  assert.equal(chat.pins?.length, 1);
 });

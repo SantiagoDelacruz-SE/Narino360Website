@@ -110,7 +110,7 @@ test("una actividad en nueve municipios cuenta una vez y aparece en cada municip
       summary.records.map((record) => record.id),
       [901],
     );
-    assert.equal(recurrenceColor(summary.records.length), "#80BEFF");
+    assert.equal(recurrenceColor(summary.records.length), "#10A13B");
     const filtered = activityMetrics([a], name);
     assert.equal(filtered.activityCount, 1);
     assert.equal(filtered.municipalityCount, 1);
@@ -194,7 +194,7 @@ test("recurrencia cuenta cada acción, usa el municipio declarado y conserva coo
     28,
   );
   assert.equal(recurrenceColor(pasto.records.length), "#DA1C24");
-  assert.equal(recurrenceColor(tumaco.records.length), "#FFD500");
+  assert.equal(recurrenceColor(tumaco.records.length), "#FF8500");
   assert.deepEqual(records, before);
   assert.equal(
     summarizeMunicipalities(
@@ -206,11 +206,11 @@ test("recurrencia cuenta cada acción, usa el municipio declarado y conserva coo
 test("escala de recurrencia absoluta, incluidos cero y límites de cada intervalo", () => {
   assert.deepEqual([0, 1, 2, 4, 5, 9, 10, 100].map(recurrenceColor), [
     "#FFFFFF",
-    "#80BEFF",
-    "#10A13B",
     "#10A13B",
     "#FFD500",
     "#FFD500",
+    "#FF8500",
+    "#FF8500",
     "#DA1C24",
     "#DA1C24",
   ]);

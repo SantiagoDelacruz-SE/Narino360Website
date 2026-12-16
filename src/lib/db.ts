@@ -1,7 +1,8 @@
 import { DatabaseSync } from "node:sqlite";
 import { mkdirSync } from "node:fs";
 import path from "node:path";
-import type { Activity, ActivityInput } from "./domain";
+import { duplicateChecker } from "./pins";
+import { AppError, type Activity, type ActivityInput } from "./domain";
 import { migrateUserRoles } from "./migrations";
 import { ensureImpactSchema } from "./impact-schema";
 import { ensureFonsetSchema } from "./fonset-schema";
@@ -62,10 +63,19 @@ export function saveActivities(
   actor: string,
   role: string,
   id?: number,
+  batch = false,
 ) {
   const d = db();
   d.exec("BEGIN IMMEDIATE");
   try {
+    if (id === undefined && batch) {
+      const duplicate = duplicateChecker(listActivities());
+      if (items.some(duplicate))
+        throw new AppError(
+          "Hay reportes duplicados. Actualiza la lista y revisa el lote.",
+          409,
+        );
+    }
     if (id !== undefined) {
       const result = d
         .prepare(

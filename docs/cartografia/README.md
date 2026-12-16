@@ -32,9 +32,13 @@ No se trasladan ni modifican los registros existentes.
 - Acciones: verde para los municipios con registros; un símbolo municipal con
   el total y un anillo proporcional a sus componentes. Seleccionar un municipio
   permite abrir **cada** registro del listado, incluidos los coincidentes.
-- Calor: mapa coroplético de recurrencia municipal. Cada actividad, operativo o
-  feria cuenta una vez; las noticias quedan excluidas. Escala fija: 0 blanco,
-  1 azul, 2–4 verde, 5–9 amarillo, 10 o más rojo. No pondera beneficiarios.
+- Calor continuo sobre OpenStreetMap. Cada actividad, operativo o feria suma
+  una presencia por municipio. Se excluyen noticias y no se pondera la población.
+  El color se interpola desde verde (1) por amarillo (2) y naranja (5) hasta rojo
+  (10 o más). La intensidad se atenúa con la distancia a la referencia municipal.
+  Si coinciden áreas de influencia se muestra el máximo para evitar sumarlas.
+  Un municipio sin registros no genera calor, aunque puede recibir el de un
+  vecino. Para conocer el conteo exacto, consulta el municipio en el selector.
 - Ambas vistas usan el municipio declarado y los filtros vigentes. Las
   coordenadas históricas se conservan como referencias municipales opcionales;
   no se representan como sitios exactos ni se separan visualmente.

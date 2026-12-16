@@ -102,6 +102,9 @@ export type Identity = {
   username?: string;
 };
 export type ActivityInput = {
+  pinHash?: string;
+  pinNumber?: string;
+  pinSentAt?: string;
   recordType?: RecordType;
   title: string;
   date: string;
@@ -134,7 +137,7 @@ export const PUBLICATION_TYPES = [
   "Boletín temático",
   "Otros productos",
 ] as const;
-export type PublicationType = (typeof PUBLICATION_TYPES)[number];
+
 export type Asset = {
   id: string;
   kind: "evidencia" | "diapositiva" | "documento" | "publicacion";
@@ -146,7 +149,7 @@ export type Asset = {
   filename: string;
   createdAt: string;
   uploadId?: string;
-  publicationType?: PublicationType;
+  publicationType?: string;
   publicationDate?: string;
 };
 export const recordTypeOf = (
@@ -404,16 +407,19 @@ export function passwordField(value: unknown): string {
   return value;
 }
 
-export function publicationMetadata(value: {
-  publicationType: unknown;
-  publicationDate: unknown;
-}) {
+export function publicationMetadata(
+  value: {
+    publicationType: unknown;
+    publicationDate: unknown;
+  },
+  sections: readonly string[] = PUBLICATION_TYPES,
+) {
   const publicationType = textField(
     value.publicationType,
     "Tipo de publicación",
     80,
-  ) as PublicationType;
-  if (!PUBLICATION_TYPES.includes(publicationType))
+  );
+  if (!sections.includes(publicationType))
     throw new AppError("Tipo de publicación no válido.");
   const publicationDate = textField(
     value.publicationDate,

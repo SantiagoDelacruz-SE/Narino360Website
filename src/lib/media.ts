@@ -8,16 +8,27 @@ import {
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { dataDir } from "./db";
-import type { Asset } from "./domain";
+import { PUBLICATION_TYPES, type Asset } from "./domain";
 export const mediaDir = path.join(dataDir, "media");
 const index = path.join(dataDir, "media.json");
-export function readAssets(): Asset[] {
-  return existsSync(index) ? JSON.parse(readFileSync(index, "utf8")) : [];
+export function readCatalog(): { assets: Asset[]; sections: string[] } {
+  const stored = existsSync(index)
+    ? JSON.parse(readFileSync(index, "utf8"))
+    : [];
+  // Older catalogs are arrays. Keep section renames and PDF assignments atomic.
+  return Array.isArray(stored)
+    ? { assets: stored, sections: [...PUBLICATION_TYPES] }
+    : stored;
 }
-export function writeAssets(items: Asset[]) {
+export function readAssets(): Asset[] {
+  return readCatalog().assets;
+}
+export function writeAssets(items: Asset[], sections = readCatalog().sections) {
   mkdirSync(dataDir, { recursive: true, mode: 0o700 });
   const tmp = index + "." + randomUUID() + ".tmp";
-  writeFileSync(tmp, JSON.stringify(items, null, 2), { mode: 0o600 });
+  writeFileSync(tmp, JSON.stringify({ assets: items, sections }, null, 2), {
+    mode: 0o600,
+  });
   renameSync(tmp, index);
 }
 export function assetPath(filename: string) {

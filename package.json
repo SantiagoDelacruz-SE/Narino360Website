@@ -27,6 +27,7 @@
     "pdfjs-dist": "^6.5.438",
     "react": "19.3.1",
     "react-dom": "19.3.1",
+    "read-excel-file": "^9.3.28",
     "sharp": "^0.35.5"
   },
   "devDependencies": {

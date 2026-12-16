@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { Save, Sparkles, FileJson, Upload } from "lucide-react";
+import { Save, Sparkles, FileJson } from "lucide-react";
 import {
   MUNICIPALITIES,
   COMPONENTS,
@@ -14,16 +14,24 @@ import {
   validateActivity,
   type Activity,
 } from "@/lib/domain";
+import ActivityBatch from "./activity-batch";
+import { readActivityFile, readActivityText } from "@/lib/activity-import";
+import type { PinRow } from "@/lib/pins";
+import type { ActivityInput } from "@/lib/domain";
 import { api } from "./api";
 export default function ActivityForm({
   activity,
+  activities,
   initialProgram,
   initialRecordType,
+  onPins,
   onSaved,
 }: {
   activity?: Activity;
+  activities: Activity[];
   initialProgram?: Component;
   initialRecordType?: RecordType;
+  onPins: (rows: PinRow[]) => void;
   onSaved: () => Promise<void>;
 }) {
   const { municipalities: _members, ...activityFields } = activity ?? {};
@@ -40,7 +48,8 @@ export default function ActivityForm({
     [report, setReport] = useState(""),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
-    [importRows, setImportRows] = useState<unknown[] | null>(null);
+    [importError, setImportError] = useState(""),
+    [importRows, setImportRows] = useState<ActivityInput[] | null>(null);
   const multiple =
     draft.program === "Banco de Alimentos" || municipalities.length > 1;
   const field = (key: string) => ({
@@ -99,19 +108,21 @@ export default function ActivityForm({
       setBusy(false);
     }
   }
-  async function readJson(file?: File) {
-    if (!file) return;
+  async function readImport(file?: File) {
+    setImportRows(null);
+    setImportError("");
+    setError("");
+    setBusy(true);
     try {
-      if (file.size > 1_500_000)
-        throw new Error("El JSON debe pesar menos de 1,5 MB.");
-      const data = JSON.parse(await file.text());
-      if (!Array.isArray(data) || !data.length || data.length > 200)
-        throw new Error("El JSON debe contener una lista de 1 a 200 jornadas.");
-      data.forEach(validateActivity);
-      setImportRows(data);
-      setError("");
+      const result = file
+        ? await readActivityFile(file)
+        : await readActivityText(report);
+      if (result.pins) onPins(result.pins);
+      else setImportRows(result.activities);
     } catch (e) {
-      setError((e as Error).message);
+      setImportError((e as Error).message);
+    } finally {
+      setBusy(false);
     }
   }
   return (
@@ -127,7 +138,7 @@ export default function ActivityForm({
               <textarea
                 rows={4}
                 value={report}
-                maxLength={8000}
+                maxLength={2000000}
                 onChange={(e) => setReport(e.target.value)}
                 placeholder="Pega el reporte con municipio, fecha, participantes y coordenadas…"
               />
@@ -135,8 +146,13 @@ export default function ActivityForm({
             <button
               type="button"
               className="button secondary"
-              disabled={!report.trim()}
+              disabled={busy || !report.trim()}
               onClick={() => {
+                if (
+                  /\bPIN\s+INFORMATIVO\b/i.test(report) ||
+                  /^\s*[\[{},]/.test(report)
+                )
+                  return void readImport();
                 const { municipalities: suggested, ...fields } =
                   parseBulletin(report);
                 setDraft({ ...draft, ...fields });
@@ -154,53 +170,40 @@ export default function ActivityForm({
               ni cifras.
             </p>
             <label className="file-label">
-              <FileJson size={18} /> Importar jornadas desde JSON
+              <FileJson size={18} /> Importar jornadas desde JSON o PIN de
+              WhatsApp (.json, .xlsx, .txt)
               <input
                 type="file"
-                accept=".json,application/json"
-                onChange={(e) => void readJson(e.target.files?.[0])}
+                accept=".json,.jsonl,.xlsx,.txt,application/json"
+                disabled={busy}
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  e.target.value = "";
+                  if (file) void readImport(file);
+                }}
               />
             </label>
             <a href="/plantilla-jornadas.json" download className="text-link">
               Descargar estructura de ejemplo (no contiene jornadas reales)
             </a>
-            {importRows && (
-              <div className="notice">
-                <strong>{importRows.length} jornadas validadas</strong>
-                <p>
-                  Se incorporarán todas en una sola operación. Los registros
-                  existentes se conservan.
-                </p>
-                <button
-                  className="button primary"
-                  disabled={busy}
-                  type="button"
-                  onClick={async () => {
-                    setBusy(true);
-                    try {
-                      await api("/api/jornadas", {
-                        method: "POST",
-                        body: JSON.stringify(importRows),
-                      });
-                      await onSaved();
-                    } catch (e) {
-                      setError((e as Error).message);
-                    } finally {
-                      setBusy(false);
-                    }
-                  }}
-                >
-                  <Upload size={16} />
-                  Confirmar importación
-                </button>
-                <button
-                  type="button"
-                  className="button ghost"
-                  onClick={() => setImportRows(null)}
-                >
-                  Cancelar importación
-                </button>
+            {importError && (
+              <div className="notice error" role="alert">
+                {importError}
               </div>
+            )}
+            {importRows && (
+              <ActivityBatch
+                rows={importRows}
+                existing={activities}
+                busy={busy}
+                setBusy={setBusy}
+                onCancel={() => {
+                  setImportRows(null);
+                  setImportError("");
+                }}
+                onError={setImportError}
+                onSaved={onSaved}
+              />
             )}
           </div>
         </details>

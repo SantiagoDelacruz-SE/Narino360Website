@@ -1,12 +1,12 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { PublicationContext } from "./publication-context";
+import { useContext, useEffect, useRef, useState } from "react";
 import { Upload } from "lucide-react";
 import {
   MUNICIPALITIES,
   activityMunicipalities,
   COMPONENTS,
   type Component,
-  PUBLICATION_TYPES,
   type Activity,
   type Asset,
 } from "@/lib/domain";
@@ -30,6 +30,7 @@ export default function MediaUpload({
   onSaved: () => Promise<void>;
   onRefresh: () => Promise<void>;
 }) {
+  const { sections } = useContext(PublicationContext);
   const [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [progress, setProgress] = useState(""),
@@ -208,7 +209,7 @@ export default function MediaUpload({
                 required
               >
                 <option value="">Selecciona una categoría</option>
-                {PUBLICATION_TYPES.map((t) => (
+                {sections.map((t) => (
                   <option key={t}>{t}</option>
                 ))}
               </select>
