@@ -90,8 +90,11 @@ anteriores y nuevos.
   Invitado pueden leer. El total corresponde al costo de los proyectos de la
   consulta, sin acreditar ejecución presupuestal. Consulta [la guía FONSET](docs/fonset.md).
 - Componentes: Observatorio, Banco de Alimentos, Cultivos para la Paz y
-  Acción Unificada. Cada uno permite consultar resumen, actividades, operativos,
-  ferias, mesas de trabajo, noticias y documentos. Los enlaces de cada componente se conservan al
+  Acción Unificada. Las pestañas de actividades, operativos, ferias, mesas de
+  trabajo y noticias solo aparecen cuando hay registros de ese tipo en el
+  componente. Para añadir el primero, usa **Resumen → Nuevo registro** y elige
+  **Tipo de registro**. Al editar o eliminar el último registro de una pestaña
+  activa se vuelve al resumen. Los enlaces de cada componente se conservan al
   recargar. El enlace antiguo `#territorio` abre Vista general y `#observatorio`
   abre los documentos del componente Observatorio. Su pestaña **Mapa de calor**
   muestra únicamente las acciones del Observatorio. Las noticias y los PDF se excluyen.

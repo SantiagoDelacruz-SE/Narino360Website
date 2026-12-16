@@ -1294,20 +1294,16 @@ test("FONSET y componentes distinguen operativos y ferias; los PDF se leen con p
       lng: "",
     },
   ]) {
-    await page.getByRole("tab", { name: item.tab, exact: true }).click();
+    const tab = page.getByRole("tab", { name: item.tab, exact: true });
+    await expect(tab).toHaveCount(0);
+    await page.getByRole("tab", { name: "Resumen", exact: true }).click();
     await page
-      .getByRole("button", {
-        name:
-          item.type === "Noticia"
-            ? "Publicar noticia"
-            : "Registrar " + item.type.toLowerCase(),
-        exact: true,
-      })
+      .getByRole("button", { name: "Nuevo registro", exact: true })
       .click();
     const dialog = page.getByRole("dialog");
-    await expect(
-      dialog.getByLabel("Tipo de registro", { exact: true }),
-    ).toHaveValue(item.type);
+    await dialog
+      .getByLabel("Tipo de registro", { exact: true })
+      .selectOption(item.type);
     await expect(dialog.getByLabel("Componente", { exact: true })).toHaveValue(
       "Acción Unificada",
     );
@@ -1342,6 +1338,8 @@ test("FONSET y componentes distinguen operativos y ferias; los PDF se leen con p
       })
       .click();
     await expect(dialog).not.toBeVisible();
+    await tab.click();
+    await expect(page.locator(".component-record")).toHaveCount(1);
     await expect(
       page.getByRole("heading", { name: item.title, exact: true }),
     ).toBeVisible();
@@ -1364,7 +1362,9 @@ test("FONSET y componentes distinguen operativos y ferias; los PDF se leen con p
       exact: true,
     })
     .click();
-  await page.getByRole("tab", { name: "Operativos", exact: true }).click();
+  await expect(
+    page.getByRole("tab", { name: "Operativos", exact: true }),
+  ).toHaveCount(0);
   await expect(
     page.getByRole("heading", {
       name: "Operativo territorial PISCC",
@@ -1750,7 +1750,7 @@ test("Informes y entregas: 49 actas sin duplicar eventos, personas sin desglose,
     .activities.length;
   await page.goto("/#componentes/banco-de-alimentos");
   await page
-    .getByRole("button", { name: "Registrar actividad", exact: true })
+    .getByRole("button", { name: "Nuevo registro", exact: true })
     .click();
   let dialog = page.getByRole("dialog");
   await dialog
@@ -2061,7 +2061,7 @@ test("Una actividad de Banco de Alimentos cubre nueve municipios, cuenta una sol
   ];
   await page.goto("/#componentes/banco-de-alimentos");
   await page
-    .getByRole("button", { name: "Registrar actividad", exact: true })
+    .getByRole("button", { name: "Nuevo registro", exact: true })
     .click();
   let dialog = page.getByRole("dialog");
   await dialog.getByLabel("Título del registro", { exact: true }).fill(title);
@@ -2733,6 +2733,14 @@ test("Facebook institucional y calor satelital exclusivo del Observatorio", asyn
   ).toBe(201);
   await page.reload();
   await nav.getByText("Observatorio", { exact: true }).click();
+  await expect(page.getByRole("tab")).toHaveText([
+    "Resumen",
+    "Mesas de trabajo",
+    "Noticias",
+    "Documentos",
+    "Entregas e impactos",
+    "Mapa de calor",
+  ]);
   await page.getByRole("tab", { name: "Mapa de calor" }).click();
   await expect(page.locator(".leaflet-heatmap-layer")).toBeVisible();
   for (const name of [
@@ -2746,6 +2754,21 @@ test("Facebook institucional y calor satelital exclusivo del Observatorio", asyn
     "Mesa técnica del Observatorio",
   );
   await expect(page.locator(".municipal-marker")).toHaveCount(0);
+  const meetings = page.getByRole("tab", { name: "Mesas de trabajo" });
+  await meetings.click();
+  await page.getByRole("button", { name: "Ver detalle", exact: true }).click();
+  await page.getByRole("button", { name: "Editar jornada" }).click();
+  const edit = page.getByRole("dialog");
+  await edit
+    .getByLabel("Tipo de registro", { exact: true })
+    .selectOption("Feria");
+  await edit.getByRole("button", { name: "Guardar cambios" }).click();
+  await expect(edit).not.toBeVisible();
+  await expect(meetings).toHaveCount(0);
+  const summary = page.getByRole("tab", { name: "Resumen" });
+  await expect(summary).toHaveAttribute("aria-selected", "true");
+  await summary.press("ArrowRight");
+  await expect(page.getByRole("tab", { name: "Ferias" })).toBeFocused();
   await page.goto("/#componentes/piscc");
   await expect(
     page.getByRole("heading", { name: "Acción Unificada", exact: true }),

@@ -28,17 +28,19 @@ import ImpactWorkspace from "./impact-workspace";
 import MunicipalMapPanel from "./municipal-map-panel";
 
 const icons = [BookOpen, Utensils, Sprout, Users];
-const baseSections = [
-  "Resumen",
-  "Actividades",
-  "Operativos",
-  "Ferias",
-  "Mesas de trabajo",
-  "Noticias",
-  "Documentos",
-  "Entregas e impactos",
-] as const;
-type Section = (typeof baseSections)[number] | "Mapa de calor";
+const actionTabs = [
+  { label: "Actividades", type: "Actividad" },
+  { label: "Operativos", type: "Operativo" },
+  { label: "Ferias", type: "Feria" },
+  { label: "Mesas de trabajo", type: "Mesa de trabajo" },
+  { label: "Noticias", type: "Noticia" },
+] as const satisfies readonly { label: string; type: RecordType }[];
+type Section =
+  | (typeof actionTabs)[number]["label"]
+  | "Resumen"
+  | "Documentos"
+  | "Entregas e impactos"
+  | "Mapa de calor";
 export default function ComponentsHub({
   component,
   onSelect,
@@ -68,11 +70,7 @@ export default function ComponentsHub({
   onRefresh: () => Promise<void>;
   onError: (message: string) => void;
 }) {
-  const sections: readonly Section[] =
-    component === "Observatorio"
-      ? [...baseSections, "Mapa de calor"]
-      : baseSections;
-  const [section, setSection] = useState<Section>(
+  const [selected, setSection] = useState<Section>(
     initialImpacts
       ? "Entregas e impactos"
       : component === "Observatorio"
@@ -181,25 +179,24 @@ export default function ComponentsHub({
   const documents = assets.filter(
     (asset) => assetComponent(asset, activities) === component,
   );
-  const matches = (a: Activity) =>
-    section === "Resumen" ||
-    (section === "Actividades" &&
-      ["Actividad", "Feria", "Mesa de trabajo"].includes(recordTypeOf(a))) ||
-    (section === "Mesas de trabajo" && recordTypeOf(a) === "Mesa de trabajo") ||
-    (section === "Operativos" && recordTypeOf(a) === "Operativo") ||
-    (section === "Ferias" && recordTypeOf(a) === "Feria") ||
-    (section === "Noticias" && recordTypeOf(a) === "Noticia");
-  const rows = records.filter(matches);
-  const newType: RecordType =
-    section === "Mesas de trabajo"
-      ? "Mesa de trabajo"
-      : section === "Operativos"
-        ? "Operativo"
-        : section === "Ferias"
-          ? "Feria"
-          : section === "Noticias"
-            ? "Noticia"
-            : "Actividad";
+  const usedTypes = new Set(records.map(recordTypeOf));
+  const sections: Section[] = [
+    "Resumen",
+    ...actionTabs
+      .filter(({ type }) => usedTypes.has(type))
+      .map(({ label }) => label),
+    "Documentos",
+    "Entregas e impactos",
+  ];
+  if (component === "Observatorio") sections.push("Mapa de calor");
+
+  // Editing or deleting the last record can remove the active tab.
+  const section = sections.includes(selected) ? selected : "Resumen";
+  const selectedType = actionTabs.find(({ label }) => label === section)?.type;
+  const rows = selectedType
+    ? records.filter((record) => recordTypeOf(record) === selectedType)
+    : records;
+  const newType = selectedType ?? "Actividad";
   return (
     <section className="components-hub">
       <button className="text-link" onClick={() => onSelect(null)}>
@@ -333,9 +330,11 @@ export default function ComponentsHub({
                   onClick={() => onCreate(newType, component)}
                 >
                   <Plus size={16} />
-                  {newType === "Noticia"
-                    ? "Publicar noticia"
-                    : "Registrar " + newType.toLowerCase()}
+                  {section === "Resumen"
+                    ? "Nuevo registro"
+                    : newType === "Noticia"
+                      ? "Publicar noticia"
+                      : "Registrar " + newType.toLowerCase()}
                 </button>
               )}
             </div>
