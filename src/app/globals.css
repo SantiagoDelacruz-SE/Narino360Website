@@ -625,25 +625,6 @@ h3 {
   margin-top: auto;
   padding-top: 24px;
 }
-.sidebar-note {
-  border: 1px solid color-mix(in srgb, var(--black) 14.1%, transparent);
-  border-radius: 8px;
-  margin: 0 8px 22px;
-  padding: 18px 13px;
-  display: flex;
-  gap: 10px;
-  align-items: flex-start;
-  color: var(--muted);
-}
-.sidebar-note p {
-  font-size: 10px;
-  line-height: 1.9;
-  margin: 0;
-}
-.sidebar-note strong {
-  font-weight: 400;
-  color: var(--muted);
-}
 .side-utility {
   font-size: 10px;
   padding: 11px 14px;
@@ -2580,8 +2561,6 @@ td small {
 .sidebar-department strong,
 .nav-label,
 .sidebar nav button,
-.sidebar-note,
-.sidebar-note strong,
 .side-utility,
 .sidebar-institution,
 .sidebar-institution small {
@@ -2604,7 +2583,6 @@ td small {
   background: color-mix(in srgb, var(--yellow) 55%, var(--green));
 }
 .sidebar-department,
-.sidebar-note,
 .sidebar-institution {
   border-color: color-mix(in srgb, var(--black) 25%, transparent);
 }

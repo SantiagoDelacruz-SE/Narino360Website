@@ -377,14 +377,6 @@ export default function Observatory({
           ))}
         </nav>
         <div className="sidebar-bottom">
-          <div className="sidebar-note">
-            <Shield size={20} />
-            <p>
-              Información para construir
-              <br />
-              <strong>un territorio en paz.</strong>
-            </p>
-          </div>
           {user.role === "Administrador" && (
             <button
               className={

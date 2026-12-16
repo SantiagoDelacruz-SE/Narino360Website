@@ -21,6 +21,10 @@ test("Funcionario registra jornada, carga evidencias y usa el carrusel", async (
       exact: true,
     }),
   ).toBeVisible();
+  const sidebar = page.locator(".sidebar");
+  await expect(sidebar).not.toContainText("Información para construir");
+  await expect(sidebar.getByText("Auditoría de accesos")).toBeVisible();
+  await expect(sidebar.getByText("Mi cuenta y acceso")).toBeVisible();
   await page.screenshot({
     path: testInfo.outputPath("dashboard-empty.png"),
     fullPage: true,
@@ -188,6 +192,10 @@ test("Invitado consulta desde móvil sin opciones de escritura", async ({
     ),
   ).toBe(true);
   await page.getByRole("button", { name: "Abrir navegación" }).click();
+  const sidebar = page.locator(".sidebar.open");
+  await expect(sidebar.getByText("Mi cuenta y acceso")).toBeVisible();
+  await expect(sidebar).not.toContainText("Información para construir");
+  await expect(sidebar.getByText("Auditoría de accesos")).toHaveCount(0);
   await page
     .getByRole("button", { name: "Comunicación estratégica", exact: true })
     .click();
