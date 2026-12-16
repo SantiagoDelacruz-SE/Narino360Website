@@ -2810,14 +2810,24 @@ test("Noticias de X requieren revisión y ocultan contadores vacíos", async ({
   await dialog.getByLabel("Enlace de X").fill("https://x.com/otra/status/456");
   await button("Revisar publicación").click();
   await expect(dialog.getByRole("alert")).toContainText("@AndresPB1981");
-  await page.route(
-    "**/api/noticias-x",
-    (route) =>
-      route.fulfill({
-        json: { url, text: "Texto para revisar", date: "2026-04-01" },
-      }),
-    { times: 2 },
+  const search = new URL(
+    (await dialog
+      .getByRole("link", { name: /Buscar #LaPrimeraAlDía/ })
+      .getAttribute("href"))!,
   );
+  expect(search.origin + search.pathname).toBe("https://x.com/search");
+  expect(search.searchParams.get("q")).toBe(
+    "from:AndresPB1981 #LaPrimeraAlDía",
+  );
+  for (const [suffix, message] of [
+    ["2", "#LaPrimeraAlDía"],
+    ["3", "No se pudo verificar"],
+  ]) {
+    await dialog.getByLabel("Enlace de X").fill(url.slice(0, -1) + suffix);
+    await button("Revisar publicación").click();
+    await expect(dialog.getByRole("alert")).toContainText(message);
+    await expect(button("Publicar en Nariño 360")).toHaveCount(0);
+  }
   await dialog.getByLabel("Enlace de X").fill(url + "?s=20");
   await button("Revisar publicación").click();
   await expect(dialog.getByLabel("Título de la noticia")).toHaveValue("");
@@ -2827,7 +2837,7 @@ test("Noticias de X requieren revisión y ocultan contadores vacíos", async ({
   await button("Revisar publicación").click();
   await expect(dialog.getByLabel("Título de la noticia")).toHaveValue("");
   await expect(dialog.getByLabel("Resumen de la noticia")).toHaveValue(
-    "Texto para revisar",
+    "Texto para revisar #LaPrimeraAlDía",
   );
   await dialog
     .getByLabel("Título de la noticia")

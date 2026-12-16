@@ -1,3 +1,4 @@
+import { previewXPost } from "@/lib/x-news";
 import { validatePin } from "@/lib/pins";
 import { NextResponse } from "next/server";
 import { listActivities, saveActivities, db, audit } from "@/lib/db";
@@ -33,6 +34,9 @@ export async function POST(request: Request) {
     if (rows.length < 1 || rows.length > 200)
       throw new AppError("Carga de 1 a 200 jornadas por archivo.");
     const validated = rows.map(pins ? validatePin : validateActivity);
+    // Check the original posts before the transaction, never the editable summary.
+    const sources = new Set(validated.map((row) => row.xUrl));
+    for (const url of sources) if (url) await previewXPost(url);
     saveActivities(
       validated,
       actor(user),
@@ -69,12 +73,14 @@ export async function PUT(request: Request) {
         );
       input = { ...value, municipalities: previous.municipalities };
     }
+    const validated = validateActivity(
+      previous.xUrl ? { ...input, xUrl: previous.xUrl } : input,
+    );
+    if (validated.xUrl && !previous.xUrl) await previewXPost(validated.xUrl);
     saveActivities(
       [
         {
-          ...validateActivity(
-            previous.xUrl ? { ...input, xUrl: previous.xUrl } : input,
-          ),
+          ...validated,
           pinHash: previous.pinHash,
           pinNumber: previous.pinNumber,
           pinSentAt: previous.pinSentAt,

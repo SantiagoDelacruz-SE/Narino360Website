@@ -4,6 +4,7 @@ import {
   COMPONENTS,
   MUNICIPALITIES,
   X_ACCOUNT,
+  X_HASHTAG,
   type Component,
 } from "@/lib/domain";
 import { api } from "./api";
@@ -70,8 +71,22 @@ export default function XNewsForm({
               rel="noopener noreferrer"
             >
               @{X_ACCOUNT}
+            </a>{" "}
+            que incluya <strong>{X_HASHTAG}</strong> en el texto original.
+          </p>
+          <p>
+            <a
+              className="text-link"
+              href={
+                "https://x.com/search?q=" +
+                encodeURIComponent("from:" + X_ACCOUNT + " " + X_HASHTAG) +
+                "&src=typed_query&f=live"
+              }
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Buscar {X_HASHTAG} en X ↗
             </a>
-            . Podrás revisarla antes de publicarla en Nariño 360.
           </p>
           <label>
             Enlace de X
@@ -116,14 +131,7 @@ export default function XNewsForm({
                 Cambiar enlace
               </button>
             </div>
-            {preview.text ? (
-              <p>{preview.text}</p>
-            ) : (
-              <p role="status">
-                X no devolvió una vista previa. Abre el original y comprueba la
-                cuenta, la fecha y el contenido antes de redactar la noticia.
-              </p>
-            )}
+            <p>{preview.text}</p>
           </div>
           <label>
             Título de la noticia

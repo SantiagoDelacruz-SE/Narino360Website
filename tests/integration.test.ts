@@ -88,6 +88,8 @@ before(
     server = spawn(
       process.execPath,
       [
+        "--import",
+        "./tests/x-oembed-fixture.mjs",
         "node_modules/next/dist/bin/next",
         "start",
         "--hostname",
@@ -207,6 +209,58 @@ test("Noticias de X validan la fuente, conservan la referencia y evitan duplicad
       )
     ).status,
     400,
+  );
+  const invalid = {
+    ...news,
+    xUrl: link.slice(0, -1) + "2#LaPrimeraAlDía",
+    summary: "Añadida en el resumen #LaPrimeraAlDía",
+  };
+  const unavailable = { ...news, xUrl: link.slice(0, -1) + "3" };
+  const initial = db.listActivities().length;
+  assert.equal(
+    (await request("/api/noticias-x", "POST", { url: invalid.xUrl }, editor))
+      .status,
+    422,
+  );
+  assert.equal(
+    (await request("/api/jornadas", "POST", invalid, editor)).status,
+    422,
+  );
+  assert.equal(
+    (await request("/api/jornadas", "POST", [news, invalid], editor)).status,
+    422,
+  );
+  assert.equal(
+    (await request("/api/jornadas", "POST", unavailable, editor)).status,
+    503,
+  );
+  assert.equal(db.listActivities().length, initial);
+  const manual = { ...news, xUrl: undefined, title: "Noticia manual" };
+  assert.equal(
+    (await request("/api/jornadas", "POST", manual, editor)).status,
+    201,
+  );
+  const manualId = db
+    .listActivities()
+    .find((r) => r.title === manual.title)!.id;
+  assert.equal(
+    (
+      await request(
+        "/api/jornadas",
+        "PUT",
+        { ...invalid, id: manualId },
+        editor,
+      )
+    ).status,
+    422,
+  );
+  assert.equal(
+    db.listActivities().find((r) => r.id === manualId)?.xUrl,
+    undefined,
+  );
+  assert.equal(
+    (await request("/api/jornadas", "DELETE", { id: manualId }, admin)).status,
+    200,
   );
   assert.equal(
     (
@@ -2301,7 +2355,26 @@ test("Un fragmento de la vista previa no se interpreta como una carga completa",
   assert.equal(chat.pins?.length, 1);
 });
 
-test("La vista previa de X usa oEmbed con URL fija, fecha colombiana y revisión manual si falla", async (t) => {
+test("La etiqueta de X debe estar completa en el texto original", async () => {
+  const { hasNewsHashtag } = await import("../src/lib/x-news");
+  for (const valid of [
+    "#LaPrimeraAlDía",
+    "Hoy (#LAPRIMERAALDÍA).",
+    "#Nariño\n#LaPrimeraAlDi\u0301a 🇨🇴",
+  ])
+    assert.ok(hasNewsHashtag(valid), valid);
+  for (const invalid of [
+    "LaPrimeraAlDía",
+    "#LaPrimeraAlDia",
+    "#LaPrimeraAlDíaExtra",
+    "#LaPrimeraAlDía_2",
+    "prefijo#LaPrimeraAlDía",
+    "https://example.org/#LaPrimeraAlDía",
+  ])
+    assert.equal(hasNewsHashtag(invalid), false, invalid);
+});
+
+test("La vista previa de X usa oEmbed con URL fija, fecha colombiana y exige texto verificable", async (t) => {
   const { previewXPost } = await import("../src/lib/x-news");
   const timestamp = Date.parse("2026-01-01T02:00:00Z");
   const id = (BigInt(timestamp - 1288834974657) << BigInt(22)).toString();
@@ -2319,19 +2392,23 @@ test("La vista previa de X usa oEmbed con URL fija, fecha colombiana y revisión
       return Response.json({
         url,
         author_url: "https://x.com/AndresPB1981",
-        html: "<blockquote><p>Noticia de prueba</p></blockquote>",
+        html: "<blockquote><p>Noticia de prueba #LaPrimeraAlDía</p></blockquote>",
       });
     },
   );
   assert.deepEqual(await previewXPost(url), {
     url,
-    text: "Noticia de prueba",
+    text: "Noticia de prueba #LaPrimeraAlDía",
     date: "2025-12-31",
   });
   mock.mock.mockImplementation(async () => new Response(null, { status: 503 }));
-  assert.deepEqual(await previewXPost(url), {
-    url,
-    text: "",
-    date: "2025-12-31",
-  });
+  await assert.rejects(previewXPost(url), /verificar/);
+  mock.mock.mockImplementation(async () =>
+    Response.json({
+      url,
+      author_url: "https://x.com/AndresPB1981",
+      html: "<p></p>",
+    }),
+  );
+  await assert.rejects(previewXPost(url), /verificar/);
 });

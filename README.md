@@ -150,13 +150,16 @@ anteriores y nuevos.
   dentro de la transacción. Si hay un conflicto, recarga antes de reintentar.
 - Para publicar una noticia de [@AndresPB1981](https://x.com/AndresPB1981),
   entra a **Resumen** del componente o **Jornadas y actividades**, pulsa
-  **Noticia desde X**, pega el enlace individual y selecciona **Revisar publicación**.
+  **Noticia desde X** y usa **Buscar #LaPrimeraAlDía en X** para encontrar publicaciones
+  de esa cuenta. Pega el enlace individual y selecciona **Revisar publicación**.
   Solo un administrador o editor puede hacerlo. Se consulta el servicio oEmbed de X
   sin enviar las credenciales de la aplicación. La fecha sugerida se obtiene del
   identificador de la publicación y se expresa en hora de Colombia. Abre el enlace
   original, revisa el título y resumen, selecciona municipio y componente y confirma
-  la revisión antes de pulsar **Publicar en Nariño 360**. Si X no devuelve el texto,
-  comprueba la autoría en el original y escribe el resumen manualmente.
+  la revisión antes de pulsar **Publicar en Nariño 360**. El servidor comprueba
+  tanto en la vista previa como al importar que el texto original contiene la etiqueta
+  completa **#LaPrimeraAlDía** (con tilde, sin distinguir mayúsculas). Añadirla al
+  resumen no cambia el resultado. Si X no devuelve el texto, reintenta más tarde.
   La noticia conserva su fuente y se rechazan enlaces repetidos aun si cambian los
   parámetros del enlace. No se publica en X ni se generan acciones en los mapas.
 - **Facebook** abre [SubseSeguridadCiudadana](https://www.facebook.com/SubseSeguridadCiudadana).

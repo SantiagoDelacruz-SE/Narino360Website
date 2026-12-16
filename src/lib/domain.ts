@@ -317,6 +317,7 @@ export function textField(
   return v.trim();
 }
 export const X_ACCOUNT = "AndresPB1981";
+export const X_HASHTAG = "#LaPrimeraAlDía";
 export function xPostUrl(value: unknown) {
   const link = textField(value, "Enlace de X", 1000);
   const match = link.match(

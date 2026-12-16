@@ -15,6 +15,8 @@ async function main() {
   const server = spawn(
     process.execPath,
     [
+      "--import",
+      "./tests/x-oembed-fixture.mjs",
       "node_modules/next/dist/bin/next",
       "start",
       "--hostname",
