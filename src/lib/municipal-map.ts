@@ -10,7 +10,6 @@ import cartography from "./narino-municipalities.json";
 export { cartography };
 export const COMPONENT_COLORS: Record<Component, string> = {
   Observatorio: "#0071AC",
-  PISCC: "#10A13B",
   "Banco de Alimentos": "#FFD500",
   "Cultivos para la Paz": "#896633",
   "Acción Unificada": "#DA1C24",

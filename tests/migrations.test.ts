@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
-import { migrateUserRoles } from "../src/lib/migrations";
+import { migratePiscc, migrateUserRoles } from "../src/lib/migrations";
 
 function legacyDatabase() {
   const database = new DatabaseSync(":memory:");
@@ -118,6 +118,42 @@ test("Una migración fallida revierte la tabla de usuarios y restaura las restri
         )
         .get()!.total,
       0,
+    );
+  } finally {
+    database.close();
+  }
+});
+
+test("La unificación solo cambia el componente y conserva IDs, metas, PIN y vínculos al repetirse", () => {
+  const database = legacyDatabase();
+  try {
+    database.exec(`
+      CREATE TABLE impactos_informes(id INTEGER PRIMARY KEY, payload TEXT NOT NULL);
+      INSERT INTO jornadas VALUES(9,'{"program":"PISCC","pisccGoal":"PISCC 7","pinHash":"abc","title":"Encuentro PISCC"}');
+      INSERT INTO jornadas VALUES(10,'{"program":"Acción Unificada"}');
+      INSERT INTO impactos_informes VALUES(13,'{"component":"PISCC","sourceAssetId":"pdf"}');
+    `);
+    migratePiscc(database);
+    migratePiscc(database);
+    const rows = database
+      .prepare("SELECT id,payload FROM jornadas ORDER BY id")
+      .all();
+    assert.deepEqual(
+      rows.map((r) => r.id),
+      [8, 9, 10],
+    );
+    assert.deepEqual(JSON.parse(String(rows[1].payload)), {
+      program: "Acción Unificada",
+      pisccGoal: "PISCC 7",
+      pinHash: "abc",
+      title: "Encuentro PISCC",
+    });
+    assert.equal(rows[2].payload, '{"program":"Acción Unificada"}');
+    assert.equal(
+      database
+        .prepare("SELECT payload FROM impactos_informes WHERE id=13")
+        .get()?.payload,
+      '{"component":"Acción Unificada","sourceAssetId":"pdf"}',
     );
   } finally {
     database.close();

@@ -75,16 +75,17 @@ ni quitar el rol al último administrador activo.
   cambia su contraseña, sin controles para editar, cargar o eliminar información.
 - El administrador puede iniciar sesión y registrar una jornada.
 - Una fotografía cargada aparece en el mural y una diapositiva en el carrusel.
-- Vista general abre puntos individuales de color y su leyenda, sin grupos que
-  oculten actividades coincidentes. Al pulsar cada punto aparece su registro.
-  El selector **Mapa de calor** abre la capa de intensidad y **Puntos
-  individuales** recupera todos los marcadores de la misma consulta.
-  Los contadores
-  distinguen actividades de operativos. FONSET permite registrar proyectos con
+- Vista general abre el mapa de acciones con anillos y totales sobre OpenStreetMap.
+  Al seleccionar **Mapa de calor** aparecen las imágenes satelitales de Esri.
+  Verifica que **Observatorio → Mapa de calor** solo incluya acciones del Observatorio.
+  Los contadores incluyen las mesas de trabajo entre las actividades y
+  distinguen los operativos. FONSET permite registrar proyectos con
   nombre, objetivo, costo en COP y estado; al recargar se conservan los datos.
   Consulta puede verlos y exportarlos, sin modificarlos.
-- Componentes muestra Observatorio, PISCC, Banco de Alimentos, Cultivos para la
+- Componentes muestra Observatorio, Banco de Alimentos, Cultivos para la
   Paz y Acción Unificada, con sus registros y documentos correspondientes.
+  Al iniciar se reasignan los registros históricos de PISCC a Acción Unificada.
+  Comprueba que el total de jornadas no haya cambiado.
 - Un PDF válido abre con **Previsualizar PDF** y permite cambiar página, ajustar
   el zoom y descargarlo, también con una cuenta Consulta.
 - Después de reiniciar el servicio, la cuenta, la jornada y el archivo siguen

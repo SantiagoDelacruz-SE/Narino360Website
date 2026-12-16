@@ -39,7 +39,7 @@ test("Funcionario registra jornada, carga evidencias y usa el carrusel", async (
     .selectOption("Pasto");
   await dialog
     .getByRole("combobox", { name: "Componente", exact: true })
-    .selectOption("PISCC");
+    .selectOption("Acción Unificada");
   await dialog.getByLabel("Latitud").fill("1.2136");
   await dialog.getByLabel("Longitud").fill("-77.2811");
   await dialog.getByLabel("Personas beneficiadas").fill("125");
@@ -1248,14 +1248,17 @@ test("FONSET y componentes distinguen operativos y ferias; los PDF se leen con p
   await expect(page.locator(".leaflet-map")).toHaveCount(0);
   await expect(page.locator(".heading-actions")).toBeHidden();
   await page.getByRole("button", { name: "Componentes", exact: true }).click();
-  await expect(page.locator(".component-card")).toHaveCount(5);
+  await expect(page.locator(".component-card")).toHaveCount(4);
   await page.screenshot({
     path: testInfo.outputPath("componentes-desktop.png"),
     fullPage: true,
     animations: "disabled",
   });
   await page
-    .getByRole("button", { name: "Abrir componente PISCC", exact: true })
+    .getByRole("button", {
+      name: "Abrir componente Acción Unificada",
+      exact: true,
+    })
     .click();
   for (const item of [
     {
@@ -1273,6 +1276,14 @@ test("FONSET y componentes distinguen operativos y ferias; los PDF se leen con p
       municipality: "Ipiales",
       lat: "0.83",
       lng: "-77.64",
+    },
+    {
+      tab: "Mesas de trabajo",
+      type: "Mesa de trabajo",
+      title: "Mesa de coordinación municipal",
+      municipality: "Pasto",
+      lat: "",
+      lng: "",
     },
     {
       tab: "Noticias",
@@ -1298,7 +1309,7 @@ test("FONSET y componentes distinguen operativos y ferias; los PDF se leen con p
       dialog.getByLabel("Tipo de registro", { exact: true }),
     ).toHaveValue(item.type);
     await expect(dialog.getByLabel("Componente", { exact: true })).toHaveValue(
-      "PISCC",
+      "Acción Unificada",
     );
     await dialog
       .getByLabel("Título del registro", { exact: true })
@@ -1339,7 +1350,7 @@ test("FONSET y componentes distinguen operativos y ferias; los PDF se leen con p
     .getByRole("button", { name: "Vista general", exact: true })
     .click();
   await expect(kpi("Operativos ejecutados")).toHaveText("1");
-  await expect(kpi("Actividades ejecutadas")).toHaveText(String(before + 1));
+  await expect(kpi("Actividades ejecutadas")).toHaveText(String(before + 2));
   await page.locator(".map-panel").scrollIntoViewIfNeeded();
   await page.screenshot({
     path: testInfo.outputPath("mapa-puntos-color.png"),
@@ -1364,7 +1375,10 @@ test("FONSET y componentes distinguen operativos y ferias; los PDF se leen con p
     .getByRole("button", { name: "Todos los componentes", exact: true })
     .click();
   await page
-    .getByRole("button", { name: "Abrir componente PISCC", exact: true })
+    .getByRole("button", {
+      name: "Abrir componente Acción Unificada",
+      exact: true,
+    })
     .click();
   await page.getByRole("tab", { name: "Documentos", exact: true }).click();
   await page
@@ -1373,7 +1387,7 @@ test("FONSET y componentes distinguen operativos y ferias; los PDF se leen con p
   let dialog = page.getByRole("dialog");
   await expect(
     dialog.getByLabel("Componente del archivo", { exact: true }),
-  ).toHaveValue("PISCC");
+  ).toHaveValue("Acción Unificada");
   await dialog
     .getByLabel("Título", { exact: true })
     .fill("Documento PISCC de dos páginas");
@@ -1553,7 +1567,7 @@ test("acciones y recurrencia municipal conservan los 36 registros sin inventar l
     title: "Registro municipal exclusivo " + (index + 1),
     date: "2026-11-10",
     municipality: index < 28 ? "Pasto" : "Tumaco",
-    program: "Acción Unificada",
+    program: "Cultivos para la Paz",
     recordType: ["Actividad", "Operativo", "Feria"][index % 3],
     latitude: index === 0 ? null : 1.2136,
     longitude: index === 0 ? null : -77.2811,
@@ -1572,14 +1586,14 @@ test("acciones y recurrencia municipal conservan los 36 registros sin inventar l
   expect(saved.status()).toBe(201);
   const readRecords = async () =>
     (await (await page.request.get("/api/jornadas")).json()).activities.filter(
-      (a: { program: string }) => a.program === "Acción Unificada",
+      (a: { program: string }) => a.program === "Cultivos para la Paz",
     );
   const before = await readRecords();
   expect(before).toHaveLength(36);
   await page.reload();
   await page
     .getByRole("combobox", { name: "Componente", exact: true })
-    .selectOption("Acción Unificada");
+    .selectOption("Cultivos para la Paz");
   const markers = page.locator(".municipal-marker");
   const rows = page.locator(".map-record-list .map-record");
   await expect(markers).toHaveCount(2);
@@ -2622,13 +2636,11 @@ test("La carga de PIN valida el archivo de jornadas, omite repeticiones y rechaz
     summary: "Prueba de lote",
   };
   const upload = async (text: string) =>
-    dialog
-      .locator("input[type=file]")
-      .setInputFiles({
-        name: "chat_pines_extraidos.json",
-        mimeType: "application/json",
-        buffer: Buffer.from(text),
-      });
+    dialog.locator("input[type=file]").setInputFiles({
+      name: "chat_pines_extraidos.json",
+      mimeType: "application/json",
+      buffer: Buffer.from(text),
+    });
   const open = () => page.getByText("Importar PIN de WhatsApp").click();
   await open();
   await upload("  },\n  " + JSON.stringify(item) + "]");
@@ -2643,4 +2655,100 @@ test("La carga de PIN valida el archivo de jornadas, omite repeticiones y rechaz
   await open();
   await upload(JSON.stringify([item]));
   await expect(dialog.getByText("Confirmar importación")).toBeDisabled();
+});
+
+test("Facebook institucional y calor satelital exclusivo del Observatorio", async ({
+  page,
+}) => {
+  const tile = await sharp({
+    create: { width: 256, height: 256, channels: 3, background: "#375041" },
+  })
+    .png()
+    .toBuffer();
+  const providers = new Set<string>();
+  await page.route(
+    /^https:\/\/(tile\.openstreetmap\.org|server\.arcgisonline\.com)\//,
+    async (route) => {
+      const url = new URL(route.request().url());
+      providers.add(
+        url.hostname === "tile.openstreetmap.org"
+          ? "osm"
+          : url.pathname.split("/MapServer")[0].split("/").pop()!,
+      );
+      await route.fulfill({
+        status: 200,
+        contentType: "image/png",
+        headers: { "access-control-allow-origin": "*" },
+        body: tile,
+      });
+    },
+  );
+  await page.goto("/acceso");
+  await page.getByLabel("Usuario", { exact: true }).fill("admin-prueba");
+  await page
+    .getByLabel("Contraseña", { exact: true })
+    .fill("Clave-Solo-Pruebas-2026");
+  await page.getByRole("button", { name: "Ingresar al observatorio" }).click();
+  const nav = page.getByRole("navigation", { name: "Navegación principal" });
+  await expect.poll(() => providers.has("osm")).toBe(true);
+  expect(providers.has("World_Imagery")).toBe(false);
+  const target = await page.evaluate(() => {
+    let opened = "";
+    window.open = (url) => {
+      opened = String(url);
+      return null;
+    };
+    (
+      Array.from(document.querySelectorAll("nav button")).find(
+        (b) => b.textContent === "Facebook",
+      ) as HTMLButtonElement
+    ).click();
+    return opened;
+  });
+  expect(target).toBe("https://www.facebook.com/SubseSeguridadCiudadana");
+  const rows = [
+    ["Observatorio", "Mesa de trabajo", "Mesa técnica del Observatorio"],
+    ["Observatorio", "Noticia", "Comunicado del Observatorio"],
+    ["PISCC", "Actividad", "Gestión unificada"],
+  ].map(([program, recordType, title]) => ({
+    program,
+    recordType,
+    title,
+    municipality: "Pasto",
+    date: "2026-11-26",
+    objective: "Planificación regional",
+    summary: "Seguimiento territorial",
+    people: null,
+    families: 0,
+    weaponsSeized: 0,
+    weaponsVoluntary: 0,
+  }));
+  expect(
+    (
+      await page.request.post("/api/jornadas", {
+        headers: { Origin: "http://127.0.0.1:3139" },
+        data: rows,
+      })
+    ).status(),
+  ).toBe(201);
+  await page.reload();
+  await nav.getByText("Observatorio", { exact: true }).click();
+  await page.getByRole("tab", { name: "Mapa de calor" }).click();
+  await expect(page.locator(".leaflet-heatmap-layer")).toBeVisible();
+  for (const name of [
+    "World_Imagery",
+    "World_Boundaries_and_Places",
+    "World_Transportation",
+  ])
+    await expect.poll(() => providers.has(name)).toBe(true);
+  await expect(page.locator(".map-record")).toHaveCount(1);
+  await expect(page.locator(".map-record")).toContainText(
+    "Mesa técnica del Observatorio",
+  );
+  await expect(page.locator(".municipal-marker")).toHaveCount(0);
+  await page.goto("/#componentes/piscc");
+  await expect(
+    page.getByRole("heading", { name: "Acción Unificada", exact: true }),
+  ).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Mapa de calor" })).toHaveCount(0);
 });

@@ -43,3 +43,20 @@ export function migrateUserRoles(database: DatabaseSync) {
     if (foreignKeys.foreign_keys) database.exec("PRAGMA foreign_keys=ON");
   }
 }
+
+// Only reassign the component. Preserve IDs, links, original goals and texts.
+export function migratePiscc(database: DatabaseSync) {
+  database.exec("BEGIN IMMEDIATE");
+  try {
+    database.exec(`
+      UPDATE jornadas SET payload=json_set(payload,'$.program','Acción Unificada')
+        WHERE upper(trim(json_extract(payload,'$.program')))='PISCC';
+      UPDATE impactos_informes SET payload=json_set(payload,'$.component','Acción Unificada')
+        WHERE upper(trim(json_extract(payload,'$.component')))='PISCC';
+      COMMIT;
+    `);
+  } catch (error) {
+    database.exec("ROLLBACK");
+    throw error;
+  }
+}

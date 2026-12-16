@@ -3,7 +3,7 @@ import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { duplicateChecker } from "./pins";
 import { AppError, type Activity, type ActivityInput } from "./domain";
-import { migrateUserRoles } from "./migrations";
+import { migrateUserRoles, migratePiscc } from "./migrations";
 import { ensureImpactSchema } from "./impact-schema";
 import { ensureFonsetSchema } from "./fonset-schema";
 export const dataDir = process.env.DATA_DIR || path.join(process.cwd(), "data");
@@ -24,6 +24,7 @@ export function db() {
     migrateUserRoles(opened);
     ensureImpactSchema(opened);
     ensureFonsetSchema(opened);
+    migratePiscc(opened);
     connection = opened;
     return connection;
   } catch (error) {

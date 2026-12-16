@@ -2,8 +2,9 @@ import type * as Leaflet from "leaflet";
 
 // Keep the provider's normal HTTP cache and browser identity. Do not proxy,
 // rotate hosts, prefetch regions or automatically retry blocked requests.
-export function createOsmLayer(
+export function createBasemap(
   L: typeof Leaflet,
+  satellite: boolean,
   onUnavailable: (status?: number) => void,
   onReady: () => void,
 ) {
@@ -62,7 +63,9 @@ export function createOsmLayer(
       void (async () => {
         try {
           const response = await fetch(
-            `https://tile.openstreetmap.org/${coords.z}/${coords.x}/${coords.y}.png`,
+            satellite
+              ? `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${coords.z}/${coords.y}/${coords.x}`
+              : `https://tile.openstreetmap.org/${coords.z}/${coords.x}/${coords.y}.png`,
             {
               signal: item.controller.signal,
               credentials: "omit",
@@ -114,8 +117,9 @@ export function createOsmLayer(
     updateWhenIdle: true,
     updateWhenZooming: false,
     keepBuffer: 1,
-    attribution:
-      '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+    attribution: satellite
+      ? 'Imágenes: <a href="https://www.arcgis.com/home/item.html?id=10df2279f9684e4a9f6a7f08febac2a9">Esri World Imagery</a>, Maxar, Earthstar Geographics y colaboradores'
+      : '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
   });
   layer.on("tileunload", (event: Leaflet.TileEvent) => release(event.tile));
   return {
@@ -125,4 +129,26 @@ export function createOsmLayer(
       for (const tile of pending.keys()) release(tile);
     },
   };
+}
+
+// Place names stay legible above the heat field without intercepting clicks.
+export function addSatelliteReference(L: typeof Leaflet, map: Leaflet.Map) {
+  const pane = map.createPane("satellite-labels");
+  pane.style.zIndex = "450";
+  pane.style.pointerEvents = "none";
+  for (const layer of ["World_Transportation", "World_Boundaries_and_Places"]) {
+    L.tileLayer(
+      `https://server.arcgisonline.com/ArcGIS/rest/services/Reference/${layer}/MapServer/tile/{z}/{y}/{x}`,
+      {
+        pane: "satellite-labels",
+        attribution: "Vías y lugares: Esri, HERE, Garmin, OpenStreetMap",
+        crossOrigin: "anonymous",
+        referrerPolicy: "strict-origin-when-cross-origin",
+        maxZoom: 18,
+        updateWhenIdle: true,
+        keepBuffer: 1,
+        opacity: layer === "World_Transportation" ? 0.72 : 1,
+      },
+    ).addTo(map);
+  }
 }

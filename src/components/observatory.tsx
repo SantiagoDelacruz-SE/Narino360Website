@@ -97,7 +97,7 @@ type ModalState =
   | { type: "pins"; rows?: PinRow[] }
   | { type: "account" }
   | null;
-const programIcons = [BookOpen, ShieldCheck, Utensils, Sprout, Users];
+const programIcons = [BookOpen, Utensils, Sprout, Users];
 const formatDate = (date: string) =>
   new Intl.DateTimeFormat("es-CO", {
     day: "2-digit",
@@ -146,7 +146,9 @@ export default function Observatory({
       if (value === "componentes")
         setComponent(
           COMPONENTS.find(
-            (name) => normalize(name).replace(/\s+/g, "-") === selected,
+            (name) =>
+              normalize(name).replace(/\s+/g, "-") ===
+              (selected === "piscc" ? "accion-unificada" : selected),
           ) ?? null,
         );
       if (!value || value === "territorio") value = "resumen";
@@ -235,12 +237,13 @@ export default function Observatory({
     }
     if (id === "facebook") {
       const url = process.env.NEXT_PUBLIC_FACEBOOK_URL;
-      if (url && /^https:\/\/(?:www\.)?facebook\.com\//i.test(url)) {
-        window.open(url, "_blank", "noopener,noreferrer");
-      } else
-        setError(
-          "El enlace institucional de Facebook está pendiente de configuración.",
-        );
+      window.open(
+        url && /^https:\/\/(?:www\.)?facebook\.com\//i.test(url)
+          ? url
+          : "https://www.facebook.com/SubseSeguridadCiudadana",
+        "_blank",
+        "noopener,noreferrer",
+      );
       setMenu(false);
       return;
     }
@@ -700,7 +703,7 @@ export default function Observatory({
                     territorial.filter((a) => recordTypeOf(a) !== "Operativo")
                       .length,
                   )}
-                  note="Jornadas y ferias registradas"
+                  note="Jornadas, ferias y mesas de trabajo"
                   color="green"
                 />
                 <Kpi
@@ -841,7 +844,11 @@ export default function Observatory({
                         <span>
                           {number(
                             rows.filter((a) =>
-                              ["Actividad", "Feria"].includes(recordTypeOf(a)),
+                              [
+                                "Actividad",
+                                "Feria",
+                                "Mesa de trabajo",
+                              ].includes(recordTypeOf(a)),
                             ).length,
                           )}{" "}
                           actividades
@@ -1966,7 +1973,8 @@ function ActivityTable({
                 </button>
                 <span
                   className={
-                    "record-type type-" + recordTypeOf(a).toLowerCase()
+                    "record-type type-" +
+                    recordTypeOf(a).toLowerCase().replaceAll(" ", "-")
                   }
                 >
                   {recordTypeOf(a)}

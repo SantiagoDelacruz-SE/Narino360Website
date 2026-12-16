@@ -7,7 +7,7 @@ import {
   type MunicipalSummary,
 } from "@/lib/municipal-map";
 import { mountHeat } from "./municipal-heat";
-import { createOsmLayer } from "./osm-layer";
+import { createBasemap, addSatelliteReference } from "./basemap";
 import "leaflet/dist/leaflet.css";
 
 type Props = {
@@ -53,8 +53,9 @@ export default function TerritoryMap({
         map.stop();
         map.remove();
       };
-      const basemap = createOsmLayer(
+      const basemap = createBasemap(
         L,
+        heat,
         (status) => {
           if (!cancelled)
             setTileError(
@@ -68,14 +69,17 @@ export default function TerritoryMap({
         },
       );
       basemap.layer.addTo(map);
+      if (heat) addSatelliteReference(L, map);
+      const outline = heat ? "#FFFFFF" : "#355246";
       const byName = new Map(summaries.map((s) => [s.name, s]));
       const geometry = L.geoJSON(cartography as FeatureCollection, {
         style: (feature) => {
           const summary = byName.get(feature!.properties.name)!;
           return {
-            color: "#355246",
+            color: outline,
             weight: 1.1,
-            opacity: 1,
+            opacity: heat ? 0.55 : 1,
+            dashArray: heat ? "3 4" : undefined,
             fillColor: heat
               ? "transparent"
               : summary.records.length
@@ -171,7 +175,9 @@ export default function TerritoryMap({
             shape.feature?.properties.name === selected.current;
           shape.setStyle({
             weight: isSelected ? 3 : 1.1,
-            color: isSelected ? "#000000" : "#355246",
+            color: isSelected ? (heat ? "#58edff" : "#000000") : outline,
+            opacity: heat && !isSelected ? 0.55 : 1,
+            dashArray: heat && !isSelected ? "3 4" : undefined,
           });
           if (isSelected) shape.bringToFront();
         });
@@ -224,7 +230,7 @@ export default function TerritoryMap({
           className="leaflet-map"
           aria-label={
             heat
-              ? "Mapa de calor: cantidad de acciones por municipio de Nariño"
+              ? "Mapa de calor satelital: cantidad de acciones por municipio de Nariño"
               : "Mapa de acciones y cobertura de los 64 municipios de Nariño"
           }
         />

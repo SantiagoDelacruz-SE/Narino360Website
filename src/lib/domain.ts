@@ -1,22 +1,26 @@
 export const PROGRAMS = [
-  "PISCC",
   "Cultivos para la Paz",
   "Banco de Alimentos",
   "Acción Unificada",
 ] as const;
 export const COMPONENTS = [
   "Observatorio",
-  "PISCC",
   "Banco de Alimentos",
   "Cultivos para la Paz",
   "Acción Unificada",
 ] as const;
 export type Component = (typeof COMPONENTS)[number];
 export type Program = Component;
+
+// Keep old templates and uploads usable after the component merger.
+export function currentComponent(name: string) {
+  return name.trim().toUpperCase() === "PISCC" ? "Acción Unificada" : name;
+}
 export const RECORD_TYPES = [
   "Actividad",
   "Operativo",
   "Feria",
+  "Mesa de trabajo",
   "Noticia",
 ] as const;
 export type RecordType = (typeof RECORD_TYPES)[number];
@@ -215,8 +219,10 @@ export function assetComponent(
   asset: Asset,
   activities: readonly Pick<Activity, "id" | "program">[] = [],
 ): Component | null {
-  if (COMPONENTS.some((component) => component === asset.program))
-    return asset.program as Component;
+  const assigned = COMPONENTS.find(
+    (name) => name === currentComponent(asset.program || ""),
+  );
+  if (assigned) return assigned;
   const linked = activities.find(
     (activity) => activity.id === asset.activityId,
   );
@@ -267,6 +273,8 @@ export function parseBulletin(text: string): Partial<ActivityInput> {
   }
   const program = PROGRAMS.find((p) => t.includes(normalize(p)));
   if (program) result.program = program;
+  else if (/\bpiscc\b/.test(t)) result.program = "Acción Unificada";
+  if (/\bmesas? de trabajo\b/.test(t)) result.recordType = "Mesa de trabajo";
   const iso = text.match(/\b(20\d{2})-(\d{2})-(\d{2})\b/);
   const local = text.match(/\b(\d{2})\/(\d{2})\/(20\d{2})\b/);
   if (iso) result.date = iso[0];
@@ -353,7 +361,7 @@ export function validateActivity(value: unknown): ActivityInput {
     municipalities?.[0] ?? textField(a.municipality, "Municipio");
   if (!MUNICIPALITIES.some((m) => m === municipality))
     throw new AppError("Selecciona un municipio de Nariño.");
-  const program = textField(a.program, "Programa") as Program;
+  const program = currentComponent(textField(a.program, "Programa")) as Program;
   if (!COMPONENTS.includes(program))
     throw new AppError("Componente no válido.");
   const withoutCoordinates = a.latitude == null && a.longitude == null;

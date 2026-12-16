@@ -174,8 +174,10 @@ test("recurrencia cuenta cada acción, usa el municipio declarado y conserva coo
       ({
         id: i + 1,
         municipality: i < 28 ? "Pasto" : "Tumaco",
-        program: i % 2 ? "PISCC" : "Banco de Alimentos",
-        recordType: (["Actividad", "Operativo", "Feria"] as const)[i % 3],
+        program: i % 2 ? "Acción Unificada" : "Banco de Alimentos",
+        recordType: (
+          ["Actividad", "Operativo", "Feria", "Mesa de trabajo"] as const
+        )[i % 4],
         latitude: i === 0 ? null : 1.2136,
         longitude: i === 0 ? null : -77.2811,
         people: i < 28 ? 0 : 10000,
@@ -198,7 +200,7 @@ test("recurrencia cuenta cada acción, usa el municipio declarado y conserva coo
   assert.deepEqual(records, before);
   assert.equal(
     summarizeMunicipalities(
-      records.filter((a) => a.program === "PISCC"),
+      records.filter((a) => a.program === "Acción Unificada"),
     ).flatMap((s) => s.records).length,
     18,
   );

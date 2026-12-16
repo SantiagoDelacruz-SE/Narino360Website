@@ -25,12 +25,15 @@ export default function MunicipalMapPanel({
   activities,
   onOpen,
   municipality = "",
+  observatory = false,
 }: {
   activities: Activity[];
   onOpen: (activity: Activity) => void;
   municipality?: string;
+  observatory?: boolean;
 }) {
-  const [heat, setHeat] = useState(false);
+  const [showHeat, setHeat] = useState(false);
+  const heat = observatory || showHeat;
   const [selected, setSelected] = useState("");
   const municipalitySelectId = useId();
   const summaries = useMemo(
@@ -54,30 +57,36 @@ export default function MunicipalMapPanel({
     <section className="panel map-panel municipal-map-panel">
       <div className="panel-heading">
         <div>
-          <h2>Presencia en el territorio</h2>
+          <h2>
+            {observatory
+              ? "Mapa de calor del Observatorio"
+              : "Presencia en el territorio"}
+          </h2>
           <p>
             {heat
-              ? "Recurrencia de acciones por municipio"
+              ? "Vista satelital · Recurrencia de acciones por municipio"
               : "Cobertura municipal y componentes de Nariño 360"}
           </p>
         </div>
         <div className="map-view-controls">
-          <div className="segmented" role="group" aria-label="Vista del mapa">
-            <button
-              className={!heat ? "selected" : ""}
-              aria-pressed={!heat}
-              onClick={() => setHeat(false)}
-            >
-              Mapa de acciones
-            </button>
-            <button
-              className={heat ? "selected" : ""}
-              aria-pressed={heat}
-              onClick={() => setHeat(true)}
-            >
-              Mapa de calor
-            </button>
-          </div>
+          {!observatory && (
+            <div className="segmented" role="group" aria-label="Vista del mapa">
+              <button
+                className={!heat ? "selected" : ""}
+                aria-pressed={!heat}
+                onClick={() => setHeat(false)}
+              >
+                Mapa de acciones
+              </button>
+              <button
+                className={heat ? "selected" : ""}
+                aria-pressed={heat}
+                onClick={() => setHeat(true)}
+              >
+                Mapa de calor
+              </button>
+            </div>
+          )}
           <span className="map-record-count" role="status">
             {number(territorialRecords.length)}{" "}
             {territorialRecords.length === 1 ? "acción" : "acciones"} ·{" "}
@@ -219,7 +228,7 @@ export default function MunicipalMapPanel({
       </div>
       <p className="map-point-note">
         {heat
-          ? "Cada actividad, operativo o feria cuenta como una acción. El calor se difumina desde la referencia municipal según la recurrencia filtrada. Selecciona el municipio para ver el total exacto. No mide beneficiarios."
+          ? "Cada actividad, operativo, feria o mesa de trabajo cuenta como una acción. El calor se difumina desde la referencia municipal según la recurrencia filtrada. Selecciona el municipio para ver el total exacto. No mide beneficiarios."
           : "El número indica el total de acciones del municipio; el anillo muestra sus componentes. Selecciona un municipio para consultar cada registro."}{" "}
         Las ubicaciones son referencias municipales, no sitios exactos de
         ejecución. Las noticias se consultan en Componentes. Una actividad

@@ -25,6 +25,7 @@ import {
   textField,
   publicationMetadata,
   COMPONENTS,
+  currentComponent,
   MUNICIPALITIES,
   type Asset,
 } from "@/lib/domain";
@@ -130,7 +131,9 @@ export async function POST(request: Request) {
         100,
         0,
       ),
-      program = textField(data.get("program") || "", "Programa", 100, 0);
+      program = currentComponent(
+        textField(data.get("program") || "", "Programa", 100, 0),
+      );
     if (municipality && !MUNICIPALITIES.some((m) => m === municipality))
       throw new AppError("Municipio no válido.");
     if (program && !COMPONENTS.some((p) => p === program))

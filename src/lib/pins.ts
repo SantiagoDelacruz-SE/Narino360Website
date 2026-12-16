@@ -1,6 +1,8 @@
 import {
   AppError,
   COMPONENTS,
+  currentComponent,
+  RECORD_TYPES,
   MUNICIPALITIES,
   activityMunicipalities,
   normalize,
@@ -109,7 +111,9 @@ export async function parsePins(input: string) {
         : locations(place, activity);
       const hints = parseBulletin(raw);
       const program: Component | "" = fields.componente
-        ? COMPONENTS.find((c) => clean(c) === clean(fields.componente)) || ""
+        ? COMPONENTS.find(
+            (c) => clean(c) === clean(currentComponent(fields.componente)),
+          ) || ""
         : hints.program || "";
       const goal = Object.entries(fields).find(
         ([name]) => name.startsWith("meta") && name.includes("piscc"),
@@ -159,11 +163,19 @@ export async function parsePins(input: string) {
               : title,
           date: dates[0] || "",
           program,
-          recordType: (/^operativo\b/i.test(activity)
-            ? "Operativo"
-            : /^feria\b/i.test(activity)
-              ? "Feria"
-              : "Actividad") as RecordType,
+          recordType:
+            RECORD_TYPES.find(
+              (type) =>
+                clean(type) ===
+                clean(fields["tipo de registro"] || fields.tipo || ""),
+            ) ??
+            ((/^mesas? de trabajo\b/i.test(clean(activity))
+              ? "Mesa de trabajo"
+              : /^operativo\b/i.test(activity)
+                ? "Operativo"
+                : /^feria\b/i.test(activity)
+                  ? "Feria"
+                  : "Actividad") as RecordType),
           municipalities,
           objective: fields.objetivo || fields.objetivos || "",
           summary:

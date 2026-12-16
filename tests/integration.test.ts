@@ -151,12 +151,11 @@ after(async () => {
   rmSync(temp, { recursive: true, force: true });
 });
 
-test("Los componentes y tipos se guardan sin reclasificar registros anteriores; noticias sin coordenadas", async () => {
+test("Componentes y tipos aceptan plantillas anteriores de PISCC y noticias sin coordenadas", async () => {
   assert.deepEqual(
     [...COMPONENTS],
     [
       "Observatorio",
-      "PISCC",
       "Banco de Alimentos",
       "Cultivos para la Paz",
       "Acción Unificada",
@@ -165,6 +164,12 @@ test("Los componentes y tipos se guardan sin reclasificar registros anteriores; 
   assert.equal(recordTypeOf({}), "Actividad");
   const old = validateActivity(activity);
   assert.equal(old.recordType, "Actividad");
+  assert.equal(old.program, "Acción Unificada");
+  assert.equal(old.pisccGoal, activity.pisccGoal);
+  assert.equal(
+    assetComponent({ kind: "documento", program: "PISCC" } as Asset),
+    "Acción Unificada",
+  );
   assert.equal(
     assetComponent({ kind: "publicacion", program: "" } as Asset),
     "Observatorio",
@@ -175,11 +180,17 @@ test("Los componentes y tipos se guardan sin reclasificar registros anteriores; 
   );
   assert.equal(
     assetComponent({ kind: "documento", program: "", activityId: 4 } as Asset, [
-      { id: 4, program: "PISCC" },
+      { id: 4, program: "Acción Unificada" },
     ]),
-    "PISCC",
+    "Acción Unificada",
   );
-  for (const recordType of ["Actividad", "Operativo", "Feria", "Noticia"]) {
+  for (const recordType of [
+    "Actividad",
+    "Operativo",
+    "Feria",
+    "Mesa de trabajo",
+    "Noticia",
+  ]) {
     const municipalReference = validateActivity({
       ...activity,
       recordType,
@@ -240,6 +251,7 @@ test("Catálogo de 64 municipios únicos y extracción de reportes sin inventar 
   const p = parseBulletin(
     "PISCC en Pasto. 15/10/2026. 125 personas y 30 familias. Coordenadas: 1.2136, -77.2811. 2 armas incautadas.",
   );
+  assert.equal(p.program, "Acción Unificada");
   assert.equal(p.municipality, "Pasto");
   assert.equal(p.date, "2026-10-15");
   assert.equal(p.people, 125);
@@ -2042,6 +2054,11 @@ test("Los pines permiten repetir números, excluyen duplicados y se guardan en u
     ]),
   );
   const pins = rows.map((r) => validatePin(r.draft));
+  const [meeting] = await parsePins(
+    raw.replace("Encuentro PISCC", "MESA DE TRABAJO PISCC"),
+  );
+  assert.equal(meeting.draft.recordType, "Mesa de trabajo");
+  assert.equal(meeting.draft.program, "Acción Unificada");
   assert.deepEqual(pins[0].municipalities?.sort(), [
     "Ipiales",
     "Pasto",
@@ -2134,6 +2151,7 @@ test("Excel separa las fechas de ejecución y envío sin desplazar días ni dupl
   assert.equal(b.date, "2026-11-20");
   assert.equal(b.pinSentAt, "2026-11-23T08:44:54");
   assert.equal(b.pinNumber, "46");
+  assert.equal(b.program, "Acción Unificada");
   assert.equal(rows[1].sourceNumber, "45");
   assert.throws(() => sheetPins([["FECHA"]]));
 });
@@ -2157,8 +2175,9 @@ test("El archivo de jornadas admite JSON por líneas y rechaza errores con su ub
 });
 
 test("Un fragmento de la vista previa no se interpreta como una carga completa", async () => {
-  const { readActivityFile, readActivityText } =
-    await import("../src/lib/activity-import");
+  const { readActivityFile, readActivityText } = await import(
+    "../src/lib/activity-import"
+  );
   const fragment = '  },\r\n  {\r\n    "recordType": "Operativo"\r\n  }\r\n]';
   await assert.rejects(
     readActivityFile(new File([fragment], "chat_pines_extraidos.json")),

@@ -9,8 +9,7 @@ publicada por [geoColombia](https://github.com/john-guerra/geoColombia), commit
 [LICENSE-geoColombia.txt](LICENSE-geoColombia.txt).
 
 Es cartografía de referencia para visualización departamental; no es una
-certificación de linderos ni una fuente de sitios exactos de ejecución. El
-mapa base OpenStreetMap es independiente: los límites y los datos del mapa
+certificación de linderos ni una fuente de sitios exactos de ejecución. Los límites y los datos del mapa
 siguen disponibles si falla el proveedor de teselas.
 
 ## Reproducir el archivo local
@@ -32,7 +31,12 @@ No se trasladan ni modifican los registros existentes.
 - Acciones: verde para los municipios con registros; un símbolo municipal con
   el total y un anillo proporcional a sus componentes. Seleccionar un municipio
   permite abrir **cada** registro del listado, incluidos los coincidentes.
-- Calor continuo sobre OpenStreetMap. Cada actividad, operativo o feria suma
+- El mapa de acciones usa OpenStreetMap. Las vistas de calor general y del
+  Observatorio usan Esri World Imagery con las capas de referencia World
+  Transportation y World Boundaries and Places. La aplicación solicita las
+  imágenes del área visible sin enviar registros ni credenciales al proveedor.
+- En **Observatorio → Mapa de calor** solo cuentan las acciones de ese componente.
+  Cada actividad, operativo, mesa de trabajo o feria suma
   una presencia por municipio. Se excluyen noticias y no se pondera la población.
   El color se interpola desde verde (1) por amarillo (2) y naranja (5) hasta rojo
   (10 o más). La intensidad se atenúa con la distancia a la referencia municipal.

@@ -421,11 +421,9 @@ export default function ActivityForm({
               ? "Guardar cambios"
               : draft.recordType === "Noticia"
                 ? "Publicar noticia"
-                : draft.recordType === "Operativo"
-                  ? "Registrar operativo"
-                  : draft.recordType === "Feria"
-                    ? "Registrar feria"
-                    : "Registrar jornada"}
+                : draft.recordType && draft.recordType !== "Actividad"
+                  ? "Registrar " + String(draft.recordType).toLowerCase()
+                  : "Registrar jornada"}
         </button>
       </form>
     </div>

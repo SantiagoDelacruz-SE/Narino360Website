@@ -1,6 +1,7 @@
 import {
   AppError,
   COMPONENTS,
+  currentComponent,
   MUNICIPALITIES,
   textField,
   type Component,
@@ -111,7 +112,9 @@ export function normalizeAct(value: unknown) {
 }
 export function validateImpactReport(value: unknown): ImpactReportInput {
   const a = object(value);
-  const component = textField(a.component, "Componente") as Component;
+  const component = currentComponent(
+    textField(a.component, "Componente"),
+  ) as Component;
   if (!COMPONENTS.includes(component))
     throw new AppError("Componente no válido.");
   if (a.periodStatus !== "Pendiente" && a.periodStatus !== "Confirmado")

@@ -1219,7 +1219,7 @@ h3 {
 }
 .program-grid {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 15px;
 }
 .program-card {
@@ -3053,6 +3053,10 @@ td small {
 .type-feria {
   background: color-mix(in srgb, var(--yellow) 30%, white);
 }
+.type-mesa-de-trabajo {
+  background: #e5e1fa;
+  color: #3f3271;
+}
 .type-noticia {
   background: color-mix(in srgb, var(--light-blue) 30%, white);
 }
@@ -3129,7 +3133,7 @@ td small {
 }
 .component-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 18px;
 }
 .component-card {
@@ -3152,7 +3156,6 @@ td small {
   box-shadow: 0 6px 22px #0000000c;
 }
 .component-card:first-child {
-  grid-column: span 2;
   background: linear-gradient(
     120deg,
     color-mix(in srgb, var(--green) 9%, white),
@@ -3170,13 +3173,13 @@ td small {
   color: var(--ink);
   margin-bottom: 18px;
 }
-.component-2 .component-card-icon {
+.component-1 .component-card-icon {
   background: color-mix(in srgb, var(--brown) 15%, white);
 }
-.component-3 .component-card-icon {
+.component-2 .component-card-icon {
   background: color-mix(in srgb, var(--yellow) 35%, white);
 }
-.component-4 .component-card-icon {
+.component-3 .component-card-icon {
   background: color-mix(in srgb, var(--light-blue) 25%, white);
 }
 .component-card h3 {
@@ -3239,7 +3242,7 @@ td small {
 }
 .component-summary {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
   gap: 14px;
   margin-bottom: 28px;
 }
@@ -3342,9 +3345,7 @@ td small {
   .kpi-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
-  .program-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
+  .program-grid,
   .component-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -3353,9 +3354,6 @@ td small {
   .component-grid,
   .component-records {
     grid-template-columns: 1fr;
-  }
-  .component-card:first-child {
-    grid-column: auto;
   }
   .component-card {
     padding: 20px;
@@ -3399,9 +3397,6 @@ td small {
   flex-direction: column;
   align-items: flex-end;
   gap: 8px;
-}
-.map-container.heat-view .leaflet-tile-pane {
-  opacity: 0.75;
 }
 .point-color-scale .heat-color-scale {
   width: 82px;
@@ -3458,7 +3453,16 @@ td small {
   filter: saturate(0.55);
 }
 .municipal-map-panel .heat-view .leaflet-tile-pane {
-  opacity: 0.95;
+  opacity: 1;
+  filter: none;
+}
+.heat-view .leaflet-map {
+  background: #31483e;
+}
+.heat-view .leaflet-control-attribution {
+  max-width: min(460px, 68vw);
+  white-space: normal;
+  font-size: 10px;
 }
 .municipal-map-panel .map-view-controls .segmented button {
   font-size: 11px;

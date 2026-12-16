@@ -64,11 +64,11 @@ anteriores y nuevos.
 ## Funcionalidades
 
 - Vista general con cobertura y recurrencia municipal. Contadores separados de
-  actividades (incluidas ferias) y operativos. Filtros por componente, tipo de
+  actividades (incluidas ferias y mesas de trabajo) y operativos. Filtros por componente, tipo de
   registro, municipio y fechas; exportación CSV con el tipo de registro.
   El selector **Mapa de acciones / Mapa de calor** comparte filtros y referencias
   municipales. Acciones muestra cobertura, total municipal y componentes; el
-  listado permite abrir cada actividad, operativo o feria individualmente.
+  listado permite abrir cada actividad, operativo, feria o mesa de trabajo.
   Calor representa recurrencia: cada acción cuenta una vez, sin ponderar por
   beneficiarios. La escala fija es 0, 1, 2–4, 5–9 y 10 o más acciones.
   Ambos mapas usan el municipio declarado; las coordenadas se conservan como
@@ -89,16 +89,21 @@ anteriores y nuevos.
   Administrador y Editor crean y editan; solo Administrador elimina. Consulta e
   Invitado pueden leer. El total corresponde al costo de los proyectos de la
   consulta, sin acreditar ejecución presupuestal. Consulta [la guía FONSET](docs/fonset.md).
-- Componentes: Observatorio, PISCC, Banco de Alimentos, Cultivos para la Paz y
+- Componentes: Observatorio, Banco de Alimentos, Cultivos para la Paz y
   Acción Unificada. Cada uno permite consultar resumen, actividades, operativos,
-  ferias, noticias y documentos. Los enlaces de cada componente se conservan al
+  ferias, mesas de trabajo, noticias y documentos. Los enlaces de cada componente se conservan al
   recargar. El enlace antiguo `#territorio` abre Vista general y `#observatorio`
-  abre los documentos del componente Observatorio.
+  abre los documentos del componente Observatorio. Su pestaña **Mapa de calor**
+  muestra únicamente las acciones del Observatorio. Las noticias y los PDF se excluyen.
+- Al abrir la base de datos se reasignan las jornadas y los informes de PISCC
+  a Acción Unificada. Se conservan los identificadores, las metas y los vínculos.
+  El catálogo de archivos, los enlaces y las importaciones anteriores siguen
+  admitiendo PISCC como nombre histórico de Acción Unificada.
 - Catálogo de los 64 municipios. Jornadas con referencias decimales opcionales
   y metas PISCC. Los registros individuales siempre se pueden abrir desde el
   listado del mapa, aunque compartan municipio o coordenadas.
-  Las teselas provienen de
-  `tile.openstreetmap.org` y requieren acceso desde el navegador. Si no están
+  Las teselas se cargan desde `tile.openstreetmap.org` en el mapa de acciones
+  y desde `server.arcgisonline.com` en las vistas de calor satelital. Si no están
   disponibles, se conserva la consulta de coordenadas en los registros. Se envía
   únicamente el origen de la aplicación mediante
   `Referrer-Policy: strict-origin-when-cross-origin`, manteniendo la caché HTTP.
@@ -136,8 +141,8 @@ anteriores y nuevos.
   fecha, título normalizado y conjunto de municipios detectan repeticiones.
   El número de PIN puede repetirse. El servidor vuelve a comprobar el lote
   dentro de la transacción. Si hay un conflicto, recarga antes de reintentar.
-- Para habilitar **Facebook**, configura `NEXT_PUBLIC_FACEBOOK_URL` con la URL
-  HTTPS institucional de facebook.com antes de compilar.
+- **Facebook** abre [SubseSeguridadCiudadana](https://www.facebook.com/SubseSeguridadCiudadana).
+  Se puede configurar otra página institucional con `NEXT_PUBLIC_FACEBOOK_URL` antes de compilar.
 - Extracción por patrones de fecha (AAAA-MM-DD o DD/MM/AAAA), municipio, programa,
   personas, familias, armas y coordenadas explícitas. Requiere revisión humana.
 - Mural HD con selector de 2 a 4 columnas en escritorio, vista ampliada y descarga.
@@ -175,9 +180,9 @@ valores pendientes; no pasa la validación hasta completar los campos obligatori
 como fecha, municipio, objetivo y resumen. No incluye datos de demostración
 importables por accidente.
 
-Selecciona **Tipo de registro** (Actividad, Operativo, Feria o Noticia) y el
+Selecciona **Tipo de registro** (Actividad, Operativo, Feria, Mesa de trabajo o Noticia) y el
 componente. También puedes entrar desde **Componentes** y usar **Registrar
-operativo**, **Registrar feria** o **Publicar noticia** para completar esos campos
+operativo**, **Registrar feria**, **Registrar mesa de trabajo** o **Publicar noticia** para completar esos campos
 automáticamente. Las noticias se consultan en su componente y en el registro, y
 no suman intervenciones ni beneficiarios al tablero. Todos los tipos permiten
 dejar ambas coordenadas vacías: el mapa utiliza el municipio declarado. Si se
@@ -198,7 +203,7 @@ componentes. Antes de eliminar una sección hay que mover sus publicaciones.
 En **Cargar publicación** sube el PDF, elige una sección
 e indica la fecha de publicación. Los filtros usan esa fecha, independientemente
 del día en que se cargó el archivo. El selector **Componente del archivo** permite
-publicarlo en cualquiera de los cinco componentes. Los boletines anteriores sin
+publicarlo en cualquiera de los cuatro componentes. Los boletines anteriores sin
 componente siguen en Observatorio. Los PDF del mural conservan ese acceso y,
 cuando están asociados a un componente o a una jornada suya, también aparecen en
 sus documentos. **Componentes → Todos los PDF** permite consultar incluso los

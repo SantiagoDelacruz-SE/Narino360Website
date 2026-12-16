@@ -4,7 +4,6 @@ import {
   ArrowLeft,
   ArrowRight,
   BookOpen,
-  ShieldCheck,
   Utensils,
   Sprout,
   Users,
@@ -26,17 +25,20 @@ import Publications from "./publications";
 import { number } from "./api";
 import ImpactWorkspace from "./impact-workspace";
 
-const icons = [BookOpen, ShieldCheck, Utensils, Sprout, Users];
-const sections = [
+import MunicipalMapPanel from "./municipal-map-panel";
+
+const icons = [BookOpen, Utensils, Sprout, Users];
+const baseSections = [
   "Resumen",
   "Actividades",
   "Operativos",
   "Ferias",
+  "Mesas de trabajo",
   "Noticias",
   "Documentos",
   "Entregas e impactos",
 ] as const;
-type Section = (typeof sections)[number];
+type Section = (typeof baseSections)[number] | "Mapa de calor";
 export default function ComponentsHub({
   component,
   onSelect,
@@ -66,6 +68,10 @@ export default function ComponentsHub({
   onRefresh: () => Promise<void>;
   onError: (message: string) => void;
 }) {
+  const sections: readonly Section[] =
+    component === "Observatorio"
+      ? [...baseSections, "Mapa de calor"]
+      : baseSections;
   const [section, setSection] = useState<Section>(
     initialImpacts
       ? "Entregas e impactos"
@@ -80,7 +86,7 @@ export default function ComponentsHub({
       <section className="components-hub">
         <div className="section-heading">
           <div>
-            <h2>Cinco componentes, una estrategia</h2>
+            <h2>Cuatro componentes, una estrategia</h2>
             <p>
               Entra a cada componente para explorar sus intervenciones,
               novedades y documentos.
@@ -116,14 +122,12 @@ export default function ComponentsHub({
                 <h3>{name}</h3>
                 <p>
                   {name === "Observatorio"
-                    ? "Boletines, investigación y conocimiento para las decisiones."
-                    : name === "PISCC"
-                      ? "Planeación y acciones de seguridad y convivencia ciudadana."
-                      : name === "Banco de Alimentos"
-                        ? "Atención comunitaria y seguridad alimentaria."
-                        : name === "Cultivos para la Paz"
-                          ? "Desarrollo territorial y construcción de paz."
-                          : "Articulación institucional y presencia en el territorio."}
+                    ? "Boletines, investigación y mapa de calor de las acciones del Observatorio."
+                    : name === "Banco de Alimentos"
+                      ? "Atención comunitaria y seguridad alimentaria."
+                      : name === "Cultivos para la Paz"
+                        ? "Desarrollo territorial y construcción de paz."
+                        : "Articulación institucional, seguridad y convivencia en el territorio."}
                 </p>
                 <div className="component-card-counts">
                   <span>
@@ -139,7 +143,9 @@ export default function ComponentsHub({
                     <strong>
                       {number(
                         rows.filter((a) =>
-                          ["Actividad", "Feria"].includes(recordTypeOf(a)),
+                          ["Actividad", "Feria", "Mesa de trabajo"].includes(
+                            recordTypeOf(a),
+                          ),
                         ).length,
                       )}
                     </strong>{" "}
@@ -178,19 +184,22 @@ export default function ComponentsHub({
   const matches = (a: Activity) =>
     section === "Resumen" ||
     (section === "Actividades" &&
-      ["Actividad", "Feria"].includes(recordTypeOf(a))) ||
+      ["Actividad", "Feria", "Mesa de trabajo"].includes(recordTypeOf(a))) ||
+    (section === "Mesas de trabajo" && recordTypeOf(a) === "Mesa de trabajo") ||
     (section === "Operativos" && recordTypeOf(a) === "Operativo") ||
     (section === "Ferias" && recordTypeOf(a) === "Feria") ||
     (section === "Noticias" && recordTypeOf(a) === "Noticia");
   const rows = records.filter(matches);
   const newType: RecordType =
-    section === "Operativos"
-      ? "Operativo"
-      : section === "Ferias"
-        ? "Feria"
-        : section === "Noticias"
-          ? "Noticia"
-          : "Actividad";
+    section === "Mesas de trabajo"
+      ? "Mesa de trabajo"
+      : section === "Operativos"
+        ? "Operativo"
+        : section === "Ferias"
+          ? "Feria"
+          : section === "Noticias"
+            ? "Noticia"
+            : "Actividad";
   return (
     <section className="components-hub">
       <button className="text-link" onClick={() => onSelect(null)}>
@@ -246,7 +255,9 @@ export default function ComponentsHub({
         id={tabId + "-panel"}
         aria-labelledby={tabId + "-" + sections.indexOf(section)}
       >
-        {section === "Entregas e impactos" ? (
+        {section === "Mapa de calor" ? (
+          <MunicipalMapPanel activities={records} onOpen={onOpen} observatory />
+        ) : section === "Entregas e impactos" ? (
           <ImpactWorkspace
             component={component}
             activities={activities}
@@ -277,6 +288,11 @@ export default function ComponentsHub({
                     records.filter((a) =>
                       ["Actividad", "Feria"].includes(recordTypeOf(a)),
                     ).length,
+                  ],
+                  [
+                    "Mesas de trabajo",
+                    records.filter((a) => recordTypeOf(a) === "Mesa de trabajo")
+                      .length,
                   ],
                   [
                     "Operativos",
@@ -330,7 +346,8 @@ export default function ComponentsHub({
                     <div className="component-record-meta">
                       <span
                         className={
-                          "record-type type-" + recordTypeOf(a).toLowerCase()
+                          "record-type type-" +
+                          recordTypeOf(a).toLowerCase().replaceAll(" ", "-")
                         }
                       >
                         {recordTypeOf(a)}
