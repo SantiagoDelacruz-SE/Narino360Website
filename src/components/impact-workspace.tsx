@@ -31,6 +31,7 @@ export default function ImpactWorkspace({
   onPreview,
   onOpen,
   onRefresh,
+  onImpactComponents,
 }: {
   component: Component;
   activities: Activity[];
@@ -40,6 +41,7 @@ export default function ImpactWorkspace({
   onPreview: (asset: Asset) => void;
   onOpen: (activity: Activity) => void;
   onRefresh: () => Promise<void>;
+  onImpactComponents: (components: Component[]) => void;
 }) {
   const [reports, setReports] = useState<ImpactReport[]>([]),
     [deliveries, setDeliveries] = useState<Delivery[] | null>(null),
@@ -57,6 +59,9 @@ export default function ImpactWorkspace({
       signal: controller.signal,
     })
       .then((r) => {
+        onImpactComponents([
+          ...new Set(r.reports.map((report) => report.component)),
+        ]);
         setReports(r.reports.filter((v) => v.component === component));
         setLoading(false);
       })
@@ -67,7 +72,7 @@ export default function ImpactWorkspace({
         }
       });
     return () => controller.abort();
-  }, [component, revision]);
+  }, [component, revision, onImpactComponents]);
   useEffect(() => {
     if (selectedId === null) return;
     const controller = new AbortController();
@@ -82,6 +87,7 @@ export default function ImpactWorkspace({
   }, [selectedId, revision]);
   const report = reports.find((r) => r.id === selectedId);
   const support = assets.find((a) => a.id === report?.sourceAssetId);
+  const linkedCount = new Set(deliveries?.flatMap((d) => d.activityIds)).size;
   const visible = (deliveries ?? []).filter(
     (d) =>
       (!line || d.lineId === line) &&
@@ -226,11 +232,18 @@ export default function ImpactWorkspace({
                   : "Período confirmado"}
               </span>
               <h3>{r.title}</h3>
-              <strong className="impact-value">{number(reportTotal(r))}</strong>
-              <p>Personas reportadas · {r.audience.toLowerCase()}</p>
+              {reportTotal(r) > 0 && (
+                <>
+                  <strong className="impact-value">
+                    {number(reportTotal(r))}
+                  </strong>
+                  <p>Personas reportadas · {r.audience.toLowerCase()}</p>
+                </>
+              )}
               <p>
-                {r.lines.length} líneas · {r.deliveryCount} referencias de
-                entregas
+                {r.lines.length} líneas
+                {r.deliveryCount > 0 &&
+                  " · " + r.deliveryCount + " referencias de entregas"}
               </p>
               <button
                 className="button secondary"
@@ -306,10 +319,12 @@ export default function ImpactWorkspace({
             </div>
           </div>
           <div className="notice impact-scope">
-            <strong>
-              {number(reportTotal(report))} personas de impacto reportado ·{" "}
-              {report.audience.toLowerCase()}
-            </strong>
+            {reportTotal(report) > 0 && (
+              <strong>
+                {number(reportTotal(report))} personas de impacto reportado ·{" "}
+                {report.audience.toLowerCase()}
+              </strong>
+            )}
             <p>
               {report.periodStatus === "Pendiente"
                 ? "Período pendiente de aclarar"
@@ -356,16 +371,14 @@ export default function ImpactWorkspace({
           <div className="section-heading">
             <div>
               <h3>Entregas</h3>
-              <p>
-                {deliveries
-                  ? visible.length +
-                    " de " +
-                    deliveries.length +
-                    " entregas · " +
-                    new Set(deliveries.flatMap((d) => d.activityIds)).size +
-                    " jornadas vinculadas"
-                  : "Consultando entregas…"}
-              </p>
+              {!deliveries && <p>Consultando entregas…</p>}
+              {deliveries && visible.length > 0 && (
+                <p>
+                  {visible.length} de {deliveries.length} entregas
+                  {linkedCount > 0 &&
+                    " · " + linkedCount + " jornadas vinculadas"}
+                </p>
+              )}
             </div>
             <div className="impact-actions">
               {canEdit && (

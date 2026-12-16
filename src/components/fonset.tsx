@@ -125,29 +125,33 @@ export default function Fonset({ user }: { user: Identity }) {
           )}
         </div>
       </div>
-      <div className="fonset-summary">
-        <article>
-          <span>Proyectos en la consulta</span>
-          <strong data-fonset-stat="count">
-            {unavailable ? "…" : number(visible.length)}
-          </strong>
-        </article>
-        <article>
-          <span>Costo total registrado</span>
-          <strong data-fonset-stat="cost">
-            {unavailable ? "…" : formatFonsetCost(total)}
-          </strong>
-          <small>Pesos colombianos · proyectos de esta consulta</small>
-        </article>
-        <article>
-          <span>Estados en la consulta</span>
-          <strong data-fonset-stat="states">
-            {unavailable
-              ? "…"
-              : number(new Set(visible.map((p) => normalize(p.status))).size)}
-          </strong>
-        </article>
-      </div>
+      {(unavailable || visible.length > 0) && (
+        <div className="fonset-summary">
+          <article>
+            <span>Proyectos en la consulta</span>
+            <strong data-fonset-stat="count">
+              {unavailable ? "…" : number(visible.length)}
+            </strong>
+          </article>
+          {(unavailable || total > BigInt(0)) && (
+            <article>
+              <span>Costo total registrado</span>
+              <strong data-fonset-stat="cost">
+                {unavailable ? "…" : formatFonsetCost(total)}
+              </strong>
+              <small>Pesos colombianos · proyectos de esta consulta</small>
+            </article>
+          )}
+          <article>
+            <span>Estados en la consulta</span>
+            <strong data-fonset-stat="states">
+              {unavailable
+                ? "…"
+                : number(new Set(visible.map((p) => normalize(p.status))).size)}
+            </strong>
+          </article>
+        </div>
+      )}
       <div className="fonset-filters">
         <label>
           Buscar proyecto
@@ -202,9 +206,11 @@ export default function Fonset({ user }: { user: Identity }) {
         <p role="status">Consultando proyectos FONSET…</p>
       ) : error && !projects.length ? null : (
         <>
-          <p className="fonset-result-count" role="status">
-            {visible.length} de {projects.length} proyectos registrados
-          </p>
+          {visible.length > 0 && (
+            <p className="fonset-result-count" role="status">
+              {visible.length} de {projects.length} proyectos registrados
+            </p>
+          )}
           <div className="fonset-project-grid">
             {visible.map((project) => (
               <article

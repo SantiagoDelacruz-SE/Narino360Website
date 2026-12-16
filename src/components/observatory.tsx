@@ -64,6 +64,7 @@ import PinImport from "./pin-import";
 import ActivityForm from "./activity-form";
 import MediaUpload from "./media-upload";
 import Presentation from "./presentation";
+import XNewsForm from "./x-news-form";
 import ComponentsHub from "./components-hub";
 import Fonset from "./fonset";
 import ImpactOverview from "./impact-overview";
@@ -95,6 +96,7 @@ type ModalState =
   | { type: "pdf"; asset: Asset }
   | { type: "image"; asset: Asset }
   | { type: "pins"; rows?: PinRow[] }
+  | { type: "x-news"; component?: Component }
   | { type: "account" }
   | null;
 const programIcons = [BookOpen, Utensils, Sprout, Users];
@@ -110,13 +112,18 @@ export default function Observatory({
   initialActivities,
   initialAssets,
   initialSections,
+  initialImpactComponents,
 }: {
   user: Identity;
   initialActivities: Activity[];
   initialAssets: Asset[];
   initialSections: string[];
+  initialImpactComponents: Component[];
 }) {
   const router = useRouter();
+  const [impactComponents, setImpactComponents] = useState(
+    initialImpactComponents,
+  );
   const [activities, setActivities] = useState(initialActivities),
     [sections, setSections] = useState(initialSections),
     [assets, setAssets] = useState(initialAssets),
@@ -308,6 +315,7 @@ export default function Observatory({
             : "Municipal",
         Componente: a.program,
         Tipo: recordTypeOf(a),
+        Fuente_X: a.xUrl ?? "",
         Latitud: a.latitude,
         Longitud: a.longitude,
         Personas: a.people ?? "Sin desagregar",
@@ -686,76 +694,85 @@ export default function Observatory({
                   PAZ + SEGURIDAD + CONVIVENCIA
                 </div>
               </section>
-              <div className="section-heading compact">
-                <div>
-                  <h2>La gestión, en cifras</h2>
-                  <p>
-                    Resultados de las actividades y los operativos registrados
-                  </p>
-                </div>
-                <span className="subtle-tag">CORTE DE LA CONSULTA</span>
-              </div>
-              <div className="kpi-grid">
-                <Kpi
-                  icon={ActivityIcon}
-                  label="Actividades ejecutadas"
-                  value={number(
-                    territorial.filter((a) => recordTypeOf(a) !== "Operativo")
-                      .length,
-                  )}
-                  note="Jornadas, ferias y mesas de trabajo"
-                  color="green"
-                />
-                <Kpi
-                  icon={Shield}
-                  label="Operativos ejecutados"
-                  value={number(
-                    territorial.filter((a) => recordTypeOf(a) === "Operativo")
-                      .length,
-                  )}
-                  note="Operativos registrados"
-                  color="rose"
-                />
-                <Kpi
-                  icon={MapPin}
-                  label="Municipios con registros"
-                  value={number(covered)}
-                  suffix="/ 64"
-                  note="Referencia de intervención: 39"
-                  color="blue"
-                />
-                <Kpi
-                  icon={Users}
-                  label="Personas beneficiadas"
-                  value={resultValue(totals.people)}
-                  note={
-                    "Cifras por jornada · " +
-                    totals.unknownPeopleCount +
-                    " sin desagregar · Meta: " +
-                    number(REFERENCES.people) +
-                    sharedNote
-                  }
-                  color="amber"
-                />
-                <Kpi
-                  icon={Building2}
-                  label="Familias beneficiadas"
-                  value={resultValue(totals.families)}
-                  note={
-                    "Meta de referencia: " +
-                    number(REFERENCES.families) +
-                    sharedNote
-                  }
-                  color="purple"
-                />
-                <Kpi
-                  icon={ShieldCheck}
-                  label="Armas registradas"
-                  value={resultValue(totals.weapons)}
-                  note={"Incautadas + entregadas · Ref. 194" + sharedNote}
-                  color="rose"
-                />
-              </div>
+              {territorial.length > 0 && (
+                <>
+                  <div className="section-heading compact">
+                    <div>
+                      <h2>La gestión, en cifras</h2>
+                      <p>
+                        Resultados de las actividades y los operativos
+                        registrados
+                      </p>
+                    </div>
+                    <span className="subtle-tag">CORTE DE LA CONSULTA</span>
+                  </div>
+                  <div className="kpi-grid">
+                    <Kpi
+                      icon={ActivityIcon}
+                      label="Actividades ejecutadas"
+                      value={number(
+                        territorial.filter(
+                          (a) => recordTypeOf(a) !== "Operativo",
+                        ).length,
+                      )}
+                      note="Jornadas, ferias y mesas de trabajo"
+                      color="green"
+                    />
+                    <Kpi
+                      icon={Shield}
+                      label="Operativos ejecutados"
+                      value={number(
+                        territorial.filter(
+                          (a) => recordTypeOf(a) === "Operativo",
+                        ).length,
+                      )}
+                      note="Operativos registrados"
+                      color="rose"
+                    />
+                    <Kpi
+                      icon={MapPin}
+                      label="Municipios con registros"
+                      value={number(covered)}
+                      suffix="/ 64"
+                      note="Referencia de intervención: 39"
+                      color="blue"
+                    />
+                    <Kpi
+                      icon={Users}
+                      label="Personas beneficiadas"
+                      value={resultValue(totals.people)}
+                      note={
+                        "Cifras por jornada · " +
+                        (totals.unknownPeopleCount
+                          ? totals.unknownPeopleCount + " sin desagregar · "
+                          : "") +
+                        "Meta: " +
+                        number(REFERENCES.people) +
+                        sharedNote
+                      }
+                      color="amber"
+                    />
+                    <Kpi
+                      icon={Building2}
+                      label="Familias beneficiadas"
+                      value={resultValue(totals.families)}
+                      note={
+                        "Meta de referencia: " +
+                        number(REFERENCES.families) +
+                        sharedNote
+                      }
+                      color="purple"
+                    />
+                    <Kpi
+                      icon={ShieldCheck}
+                      label="Armas registradas"
+                      value={resultValue(totals.weapons)}
+                      note={"Incautadas + entregadas · Ref. 194" + sharedNote}
+                      color="rose"
+                    />
+                  </div>
+                </>
+              )}
               <ImpactOverview
                 component={program}
                 limited={Boolean(
@@ -776,36 +793,45 @@ export default function Observatory({
                       <p>Alcance en el departamento</p>
                     </div>
                   </div>
-                  <div
-                    className="coverage-ring"
-                    style={{
-                      background:
-                        "conic-gradient(var(--green) " +
-                        (covered / 64) * 100 +
-                        "%, var(--border) 0)",
-                    }}
-                  >
-                    <div>
-                      <strong>
-                        {((covered / 64) * 100).toFixed(1).replace(".", ",")}%
-                      </strong>
-                      <span>de Nariño</span>
+                  {covered > 0 && (
+                    <>
+                      <div
+                        className="coverage-ring"
+                        style={{
+                          background:
+                            "conic-gradient(var(--green) " +
+                            (covered / 64) * 100 +
+                            "%, var(--border) 0)",
+                        }}
+                      >
+                        <div>
+                          <strong>
+                            {((covered / 64) * 100)
+                              .toFixed(1)
+                              .replace(".", ",")}
+                            %
+                          </strong>
+                          <span>de Nariño</span>
+                        </div>
+                      </div>
+                      <div className="coverage-summary">
+                        <span>
+                          <i className="legend-dot" />
+                          Con intervenciones
+                        </span>
+                        <strong>{covered}</strong>
+                      </div>
+                    </>
+                  )}
+                  {covered < 64 && (
+                    <div className="coverage-summary">
+                      <span>
+                        <i className="legend-dot gray" />
+                        Sin registros en la consulta
+                      </span>
+                      <strong>{64 - covered}</strong>
                     </div>
-                  </div>
-                  <div className="coverage-summary">
-                    <span>
-                      <i className="legend-dot" />
-                      Con intervenciones
-                    </span>
-                    <strong>{covered}</strong>
-                  </div>
-                  <div className="coverage-summary">
-                    <span>
-                      <i className="legend-dot gray" />
-                      Sin registros en la consulta
-                    </span>
-                    <strong>{64 - covered}</strong>
-                  </div>
+                  )}
                   <p className="coverage-note">
                     La referencia institucional de 39 municipios se compara con
                     los registros cargados; no acredita ejecución.
@@ -828,6 +854,29 @@ export default function Observatory({
                 {COMPONENTS.map((p, i) => {
                   const Icon = programIcons[i],
                     rows = filtered.filter((a) => a.program === p);
+                  const metrics = [
+                    {
+                      label: "actividades",
+                      count: rows.filter(
+                        (a) =>
+                          !["Operativo", "Noticia"].includes(recordTypeOf(a)),
+                      ).length,
+                    },
+                    {
+                      label: "operativos",
+                      count: rows.filter((a) => recordTypeOf(a) === "Operativo")
+                        .length,
+                    },
+                    {
+                      label: "municipios",
+                      count: new Set(
+                        rows
+                          .filter((a) => recordTypeOf(a) !== "Noticia")
+                          .flatMap(activityMunicipalities)
+                          .filter((m) => !municipality || m === municipality),
+                      ).size,
+                    },
+                  ].filter((m) => m.count > 0);
                   return (
                     <button
                       className={"program-card pc-" + i}
@@ -840,40 +889,15 @@ export default function Observatory({
                         <Icon size={21} />
                       </span>
                       <h3>{p}</h3>
-                      <p>
-                        <span>
-                          {number(
-                            rows.filter((a) =>
-                              [
-                                "Actividad",
-                                "Feria",
-                                "Mesa de trabajo",
-                              ].includes(recordTypeOf(a)),
-                            ).length,
-                          )}{" "}
-                          actividades
-                        </span>
-                        <span>
-                          {number(
-                            rows.filter((a) => recordTypeOf(a) === "Operativo")
-                              .length,
-                          )}{" "}
-                          operativos
-                        </span>
-                        <span>
-                          {
-                            new Set(
-                              rows
-                                .filter((a) => recordTypeOf(a) !== "Noticia")
-                                .flatMap(activityMunicipalities)
-                                .filter(
-                                  (m) => !municipality || m === municipality,
-                                ),
-                            ).size
-                          }{" "}
-                          municipios
-                        </span>
-                      </p>
+                      {metrics.length > 0 && (
+                        <p>
+                          {metrics.map(({ label, count }) => (
+                            <span key={label}>
+                              {number(count)} {label}
+                            </span>
+                          ))}
+                        </p>
+                      )}
                       <ArrowRight size={16} className="program-arrow" />
                     </button>
                   );
@@ -917,8 +941,18 @@ export default function Observatory({
               <div className="panel-heading">
                 <div>
                   <h2>Registro de jornadas</h2>
-                  <p>{number(filtered.length)} actividades en la consulta</p>
+                  {filtered.length > 0 && (
+                    <p>{number(filtered.length)} registros en la consulta</p>
+                  )}
                 </div>
+                {canEdit && (
+                  <button
+                    className="button secondary"
+                    onClick={() => setModal({ type: "x-news" })}
+                  >
+                    Noticia desde X
+                  </button>
+                )}
                 {canEdit && (
                   <button
                     className="button secondary"
@@ -1121,6 +1155,9 @@ export default function Observatory({
               assets={assets}
               canEdit={canEdit}
               isAdmin={user.role === "Administrador"}
+              impactComponents={impactComponents}
+              onImpactComponents={setImpactComponents}
+              onXNews={(component) => setModal({ type: "x-news", component })}
               initialImpacts={tab === "componentes" && showImpacts}
               onCreate={(type, name) =>
                 setModal({
@@ -1151,6 +1188,11 @@ export default function Observatory({
           </footer>
         </main>
       </div>
+      {modal?.type === "x-news" && (
+        <Modal title="Noticia desde X" onClose={() => setModal(null)} wide>
+          <XNewsForm component={modal.component} onSaved={saved} />
+        </Modal>
+      )}
       {modal?.type === "activity" && (
         <Modal
           title={
@@ -1335,6 +1377,7 @@ function Kpi({
   color: string;
   suffix?: string;
 }) {
+  if (value === number(0)) return null;
   return (
     <article className="kpi-card">
       <div className="kpi-top">
@@ -1403,6 +1446,16 @@ function ActivityDetail({ activity: a }: { activity: Activity }) {
               a.longitude}
         </span>
       </div>
+      {a.xUrl && (
+        <a
+          className="text-link"
+          target="_blank"
+          rel="noopener noreferrer"
+          href={a.xUrl}
+        >
+          Ver publicación original en X
+        </a>
+      )}
       <h3>Objetivo</h3>
       <p>{a.objective}</p>
       <h3>Resumen y resultados</h3>
@@ -1426,12 +1479,14 @@ function ActivityDetail({ activity: a }: { activity: Activity }) {
           ["Familias", a.families],
           ["Armas incautadas", a.weaponsSeized],
           ["Armas entregadas", a.weaponsVoluntary],
-        ].map(([label, value]) => (
-          <div key={label}>
-            <strong>{number(value === null ? null : Number(value))}</strong>
-            <span>{label}</span>
-          </div>
-        ))}
+        ]
+          .filter(([, value]) => value !== 0)
+          .map(([label, value]) => (
+            <div key={label}>
+              <strong>{number(value === null ? null : Number(value))}</strong>
+              <span>{label}</span>
+            </div>
+          ))}
       </div>
       <p className="form-help">
         Registrado por {a.author}. Última actualización: {a.updatedAt} UTC.
@@ -1981,9 +2036,15 @@ function ActivityTable({
                   {a.pinNumber && " · PIN " + a.pinNumber}
                 </span>
                 <small>
-                  {compact
-                    ? formatDate(a.date)
-                    : a.pisccGoal || "Sin meta PISCC asociada"}
+                  {compact ? (
+                    formatDate(a.date)
+                  ) : a.xUrl ? (
+                    <a href={a.xUrl} target="_blank" rel="noopener noreferrer">
+                      Ver fuente en X
+                    </a>
+                  ) : (
+                    a.pisccGoal || "Sin meta PISCC asociada"
+                  )}
                 </small>
               </td>
               <td>{activityMunicipalities(a).join(", ")}</td>
@@ -1997,7 +2058,9 @@ function ActivityTable({
                 </span>
               </td>
               <td>
-                {number(a.people)}
+                {a.people === 0 || recordTypeOf(a) === "Noticia"
+                  ? "—"
+                  : number(a.people)}
                 {activityMunicipalities(a).length > 1 && (
                   <small className="form-help">
                     Total compartido · sin desglose municipal

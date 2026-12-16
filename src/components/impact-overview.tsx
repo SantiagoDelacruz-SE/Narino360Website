@@ -67,11 +67,13 @@ export default function ImpactOverview({
           <article key={r.id}>
             <span className="program-tag">{r.component}</span>
             <h3>{r.title}</h3>
-            <strong className="impact-value">
-              {limited
-                ? "Sin desglose para estos filtros"
-                : number(reportTotal(r)) + " personas reportadas"}
-            </strong>
+            {reportTotal(r) > 0 && (
+              <strong className="impact-value">
+                {limited
+                  ? "Sin desglose para estos filtros"
+                  : number(reportTotal(r)) + " personas reportadas"}
+              </strong>
+            )}
             <p>
               {r.audience} ·{" "}
               {r.periodStatus === "Pendiente"

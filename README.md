@@ -96,8 +96,12 @@ anteriores y nuevos.
   **Tipo de registro**. Al editar o eliminar el último registro de una pestaña
   activa se vuelve al resumen. Los enlaces de cada componente se conservan al
   recargar. El enlace antiguo `#territorio` abre Vista general y `#observatorio`
-  abre los documentos del componente Observatorio. Su pestaña **Mapa de calor**
+  abre los documentos del componente Observatorio cuando los hay. Su pestaña **Mapa de calor**
   muestra únicamente las acciones del Observatorio. Las noticias y los PDF se excluyen.
+- Los resúmenes omiten las tarjetas con valor cero. **Documentos** aparece al
+  guardar el primer PDF y **Entregas e impactos** al guardar el primer informe.
+  Un editor puede iniciar ambas operaciones desde **Resumen → Más opciones**.
+  El mapa del Observatorio aparece cuando hay acciones territoriales.
 - Al abrir la base de datos se reasignan las jornadas y los informes de PISCC
   a Acción Unificada. Se conservan los identificadores, las metas y los vínculos.
   El catálogo de archivos, los enlaces y las importaciones anteriores siguen
@@ -144,6 +148,17 @@ anteriores y nuevos.
   fecha, título normalizado y conjunto de municipios detectan repeticiones.
   El número de PIN puede repetirse. El servidor vuelve a comprobar el lote
   dentro de la transacción. Si hay un conflicto, recarga antes de reintentar.
+- Para publicar una noticia de [@AndresPB1981](https://x.com/AndresPB1981),
+  entra a **Resumen** del componente o **Jornadas y actividades**, pulsa
+  **Noticia desde X**, pega el enlace individual y selecciona **Revisar publicación**.
+  Solo un administrador o editor puede hacerlo. Se consulta el servicio oEmbed de X
+  sin enviar las credenciales de la aplicación. La fecha sugerida se obtiene del
+  identificador de la publicación y se expresa en hora de Colombia. Abre el enlace
+  original, revisa el título y resumen, selecciona municipio y componente y confirma
+  la revisión antes de pulsar **Publicar en Nariño 360**. Si X no devuelve el texto,
+  comprueba la autoría en el original y escribe el resumen manualmente.
+  La noticia conserva su fuente y se rechazan enlaces repetidos aun si cambian los
+  parámetros del enlace. No se publica en X ni se generan acciones en los mapas.
 - **Facebook** abre [SubseSeguridadCiudadana](https://www.facebook.com/SubseSeguridadCiudadana).
   Se puede configurar otra página institucional con `NEXT_PUBLIC_FACEBOOK_URL` antes de compilar.
 - Extracción por patrones de fecha (AAAA-MM-DD o DD/MM/AAAA), municipio, programa,

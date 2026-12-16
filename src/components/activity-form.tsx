@@ -217,11 +217,23 @@ export default function ActivityForm({
             required
             {...field("recordType")}
           >
-            {RECORD_TYPES.map((type) => (
+            {RECORD_TYPES.filter(
+              (type) => !activity?.xUrl || type === "Noticia",
+            ).map((type) => (
               <option key={type}>{type}</option>
             ))}
           </select>
         </label>
+        {activity?.xUrl && (
+          <a
+            className="text-link"
+            target="_blank"
+            rel="noopener noreferrer"
+            href={activity.xUrl}
+          >
+            Ver publicación original en X
+          </a>
+        )}
         <label>
           Título del registro
           <input

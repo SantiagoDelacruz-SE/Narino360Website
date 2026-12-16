@@ -1,7 +1,8 @@
 # Jornadas, entregas e impactos consolidados
 
 En **Componentes → Banco de Alimentos → Entregas e impactos** se registran los
-informes de donaciones. La misma sección está disponible en los demás componentes.
+informes de donaciones. La pestaña se muestra en los componentes que tienen informes.
+Para crear el primero, entra en **Resumen → Más opciones → Crear o importar informe**.
 Las líneas de un informe no crean componentes nuevos ni duplican jornadas.
 
 ## Registro y revisión

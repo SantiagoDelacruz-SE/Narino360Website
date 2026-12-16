@@ -49,6 +49,9 @@ export default function ComponentsHub({
   canEdit,
   isAdmin,
   initialImpacts,
+  impactComponents,
+  onImpactComponents,
+  onXNews,
   onCreate,
   onOpen,
   onUpload,
@@ -63,6 +66,9 @@ export default function ComponentsHub({
   canEdit: boolean;
   isAdmin: boolean;
   initialImpacts: boolean;
+  impactComponents: Component[];
+  onImpactComponents: (components: Component[]) => void;
+  onXNews: (component: Component) => void;
   onCreate: (type: RecordType, component: Component) => void;
   onOpen: (activity: Activity) => void;
   onUpload: (component?: Component) => void;
@@ -70,7 +76,7 @@ export default function ComponentsHub({
   onRefresh: () => Promise<void>;
   onError: (message: string) => void;
 }) {
-  const [selected, setSection] = useState<Section>(
+  const [selected, setSection] = useState<Section | "Crear informe">(
     initialImpacts
       ? "Entregas e impactos"
       : component === "Observatorio"
@@ -107,6 +113,24 @@ export default function ComponentsHub({
                 assetComponent(a, activities) === name &&
                 (a.kind === "publicacion" || a.kind === "documento"),
             );
+            const counts = [
+              {
+                label: "operativos",
+                count: rows.filter((a) => recordTypeOf(a) === "Operativo")
+                  .length,
+              },
+              {
+                label: "actividades",
+                count: rows.filter(
+                  (a) => !["Operativo", "Noticia"].includes(recordTypeOf(a)),
+                ).length,
+              },
+              {
+                label: "noticias",
+                count: rows.filter((a) => recordTypeOf(a) === "Noticia").length,
+              },
+              { label: "PDF", count: pdfs.length },
+            ].filter((item) => item.count > 0);
             return (
               <button
                 key={name}
@@ -127,32 +151,15 @@ export default function ComponentsHub({
                         ? "Desarrollo territorial y construcción de paz."
                         : "Articulación institucional, seguridad y convivencia en el territorio."}
                 </p>
-                <div className="component-card-counts">
-                  <span>
-                    <strong>
-                      {number(
-                        rows.filter((a) => recordTypeOf(a) === "Operativo")
-                          .length,
-                      )}
-                    </strong>{" "}
-                    operativos
-                  </span>
-                  <span>
-                    <strong>
-                      {number(
-                        rows.filter((a) =>
-                          ["Actividad", "Feria", "Mesa de trabajo"].includes(
-                            recordTypeOf(a),
-                          ),
-                        ).length,
-                      )}
-                    </strong>{" "}
-                    actividades
-                  </span>
-                  <span>
-                    <strong>{number(pdfs.length)}</strong> PDF
-                  </span>
-                </div>
+                {counts.length > 0 && (
+                  <div className="component-card-counts">
+                    {counts.map(({ label, count }) => (
+                      <span key={label}>
+                        <strong>{number(count)}</strong> {label}
+                      </span>
+                    ))}
+                  </div>
+                )}
                 <span className="component-enter">
                   Explorar componente <ArrowRight size={17} />
                 </span>
@@ -185,13 +192,46 @@ export default function ComponentsHub({
     ...actionTabs
       .filter(({ type }) => usedTypes.has(type))
       .map(({ label }) => label),
-    "Documentos",
-    "Entregas e impactos",
   ];
-  if (component === "Observatorio") sections.push("Mapa de calor");
+  const pdfCount = documents.filter(
+    (a) => a.kind === "documento" || a.kind === "publicacion",
+  ).length;
+  const hasReports = impactComponents.includes(component);
+  if (pdfCount) sections.push("Documentos");
+  if (hasReports) sections.push("Entregas e impactos");
+  if (
+    component === "Observatorio" &&
+    records.some((a) => recordTypeOf(a) !== "Noticia")
+  )
+    sections.push("Mapa de calor");
+  const summary = [
+    {
+      name: "Actividades y ferias",
+      count: records.filter((a) =>
+        ["Actividad", "Feria"].includes(recordTypeOf(a)),
+      ).length,
+    },
+    {
+      name: "Mesas de trabajo",
+      count: records.filter((a) => recordTypeOf(a) === "Mesa de trabajo")
+        .length,
+    },
+    {
+      name: "Operativos",
+      count: records.filter((a) => recordTypeOf(a) === "Operativo").length,
+    },
+    {
+      name: "Noticias",
+      count: records.filter((a) => recordTypeOf(a) === "Noticia").length,
+    },
+    { name: "Documentos PDF", count: pdfCount },
+  ].filter((item) => item.count > 0);
 
   // Editing or deleting the last record can remove the active tab.
-  const section = sections.includes(selected) ? selected : "Resumen";
+  const startingReport = selected === "Crear informe" && !hasReports && canEdit;
+  const target =
+    selected === "Crear informe" ? "Entregas e impactos" : selected;
+  const section = sections.includes(target) ? target : "Resumen";
   const selectedType = actionTabs.find(({ label }) => label === section)?.type;
   const rows = selectedType
     ? records.filter((record) => recordTypeOf(record) === selectedType)
@@ -252,10 +292,17 @@ export default function ComponentsHub({
         id={tabId + "-panel"}
         aria-labelledby={tabId + "-" + sections.indexOf(section)}
       >
+        {startingReport && (
+          <button className="text-link" onClick={() => setSection("Resumen")}>
+            <ArrowLeft size={16} />
+            Volver al resumen
+          </button>
+        )}
         {section === "Mapa de calor" ? (
           <MunicipalMapPanel activities={records} onOpen={onOpen} observatory />
-        ) : section === "Entregas e impactos" ? (
+        ) : section === "Entregas e impactos" || startingReport ? (
           <ImpactWorkspace
+            onImpactComponents={onImpactComponents}
             component={component}
             activities={activities}
             assets={assets}
@@ -277,39 +324,12 @@ export default function ComponentsHub({
           />
         ) : (
           <div>
-            {section === "Resumen" && (
+            {section === "Resumen" && summary.length > 0 && (
               <div className="component-summary">
-                {[
-                  [
-                    "Actividades y ferias",
-                    records.filter((a) =>
-                      ["Actividad", "Feria"].includes(recordTypeOf(a)),
-                    ).length,
-                  ],
-                  [
-                    "Mesas de trabajo",
-                    records.filter((a) => recordTypeOf(a) === "Mesa de trabajo")
-                      .length,
-                  ],
-                  [
-                    "Operativos",
-                    records.filter((a) => recordTypeOf(a) === "Operativo")
-                      .length,
-                  ],
-                  [
-                    "Noticias",
-                    records.filter((a) => recordTypeOf(a) === "Noticia").length,
-                  ],
-                  [
-                    "Documentos PDF",
-                    documents.filter(
-                      (a) => a.kind === "documento" || a.kind === "publicacion",
-                    ).length,
-                  ],
-                ].map(([name, count]) => (
+                {summary.map(({ name, count }) => (
                   <article key={name}>
                     <span>{name}</span>
-                    <strong>{number(Number(count))}</strong>
+                    <strong>{number(count)}</strong>
                   </article>
                 ))}
               </div>
@@ -317,25 +337,68 @@ export default function ComponentsHub({
             <div className="section-heading">
               <div>
                 <h3>{section === "Resumen" ? "Lo más reciente" : section}</h3>
-                <p>
-                  {rows.length} registros disponibles
-                  {section === "Resumen" && rows.length > 6
-                    ? " · mostrando los 6 más recientes"
-                    : ""}
-                </p>
+                {rows.length > 0 && (
+                  <p>
+                    {rows.length}{" "}
+                    {rows.length === 1
+                      ? "registro disponible"
+                      : "registros disponibles"}
+                    {section === "Resumen" && rows.length > 6
+                      ? " · mostrando los 6 más recientes"
+                      : ""}
+                  </p>
+                )}
               </div>
               {canEdit && (
-                <button
-                  className="button primary"
-                  onClick={() => onCreate(newType, component)}
-                >
-                  <Plus size={16} />
-                  {section === "Resumen"
-                    ? "Nuevo registro"
-                    : newType === "Noticia"
-                      ? "Publicar noticia"
-                      : "Registrar " + newType.toLowerCase()}
-                </button>
+                <div className="inline-actions">
+                  {section === "Resumen" && (!hasReports || !pdfCount) && (
+                    <details className="component-more">
+                      <summary className="button secondary">
+                        Más opciones
+                      </summary>
+                      <div className="panel">
+                        {!pdfCount && (
+                          <button
+                            className="text-link"
+                            onClick={() => {
+                              setSection("Documentos");
+                              onUpload(component);
+                            }}
+                          >
+                            Cargar publicación
+                          </button>
+                        )}
+                        {!hasReports && (
+                          <button
+                            className="text-link"
+                            onClick={() => setSection("Crear informe")}
+                          >
+                            Crear o importar informe
+                          </button>
+                        )}
+                      </div>
+                    </details>
+                  )}
+                  {(section === "Resumen" || section === "Noticias") && (
+                    <button
+                      className="button secondary"
+                      onClick={() => onXNews(component)}
+                    >
+                      Noticia desde X
+                    </button>
+                  )}
+                  <button
+                    className="button primary"
+                    onClick={() => onCreate(newType, component)}
+                  >
+                    <Plus size={16} />
+                    {section === "Resumen"
+                      ? "Nuevo registro"
+                      : newType === "Noticia"
+                        ? "Publicar noticia"
+                        : "Registrar " + newType.toLowerCase()}
+                  </button>
+                </div>
               )}
             </div>
             {rows.length ? (
@@ -361,6 +424,16 @@ export default function ComponentsHub({
                       {activityMunicipalities(a).join(", ")}
                     </p>
                     <p className="component-record-excerpt">{a.summary}</p>
+                    {a.xUrl && (
+                      <a
+                        className="text-link"
+                        href={a.xUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        Ver publicación en X
+                      </a>
+                    )}
                     <button className="text-link" onClick={() => onOpen(a)}>
                       Ver detalle <ArrowRight size={15} />
                     </button>

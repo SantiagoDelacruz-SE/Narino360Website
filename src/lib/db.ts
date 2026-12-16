@@ -69,6 +69,20 @@ export function saveActivities(
   const d = db();
   d.exec("BEGIN IMMEDIATE");
   try {
+    const sources = new Set<string>();
+    for (const { xUrl } of items) {
+      if (!xUrl) continue;
+      if (
+        sources.has(xUrl) ||
+        d
+          .prepare(
+            "SELECT 1 FROM jornadas WHERE id<>? AND json_extract(payload,'$.xUrl')=? LIMIT 1",
+          )
+          .get(id ?? -1, xUrl)
+      )
+        throw new AppError("Esta publicación de X ya está registrada.", 409);
+      sources.add(xUrl);
+    }
     if (id === undefined && batch) {
       const duplicate = duplicateChecker(listActivities());
       if (items.some(duplicate))

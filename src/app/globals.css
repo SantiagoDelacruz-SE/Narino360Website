@@ -4405,3 +4405,63 @@ td small {
 .activity-batch summary {
   cursor: pointer;
 }
+
+.component-more {
+  position: relative;
+}
+.component-more > summary {
+  list-style: none;
+  cursor: pointer;
+}
+.component-more > summary::after {
+  content: "▾";
+}
+.component-more > .panel {
+  position: absolute;
+  left: 0;
+  top: calc(100% + 6px);
+  z-index: 10;
+  min-width: 210px;
+  padding: 16px;
+  display: grid;
+  gap: 14px;
+  background: var(--white);
+  box-shadow: 0 8px 24px #0002;
+}
+.x-preview {
+  padding: 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.x-preview .inline-actions {
+  justify-content: space-between;
+}
+.x-preview p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+  margin: 12px 0 0;
+}
+.form-stack label.x-confirm {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  line-height: 1.5;
+}
+.form-stack .x-confirm input {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+.components-hub .section-heading,
+.panel-heading:has(.search-box) {
+  flex-wrap: wrap;
+}
+.component-record .text-link {
+  margin-right: 12px;
+}
+.detail-stats:empty {
+  display: none;
+}

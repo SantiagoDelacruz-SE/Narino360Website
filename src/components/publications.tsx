@@ -54,6 +54,15 @@ export default function Publications({
       assets.filter((a) => a.kind === "publicacion" || a.kind === "documento"),
     [assets],
   );
+  const categories = sections
+    .map((category, index) => ({
+      category,
+      index,
+      count: publications.filter(
+        (a) => (a.publicationType || "Otros productos") === category,
+      ).length,
+    }))
+    .filter((item) => item.count > 0);
   const results = useMemo(
     () =>
       publications
@@ -112,6 +121,8 @@ export default function Publications({
         body: JSON.stringify({ id: asset.id }),
       });
       await onRefresh();
+      if (categories.some((c) => c.category === type && c.count === 1))
+        setType("");
     } catch (e) {
       onError((e as Error).message);
     } finally {
@@ -246,10 +257,12 @@ export default function Publications({
             convivencia de Nariño.
           </p>
         </div>
-        <div className="publication-total">
-          <strong>{number(publications.length)}</strong>
-          <span>publicaciones cargadas</span>
-        </div>
+        {publications.length > 0 && (
+          <div className="publication-total">
+            <strong>{number(publications.length)}</strong>
+            <span>publicaciones cargadas</span>
+          </div>
+        )}
       </div>
       <div className="section-heading">
         <div>
@@ -274,34 +287,30 @@ export default function Publications({
           </button>
         )}
       </div>
-      <div
-        className="publication-categories"
-        role="group"
-        aria-label="Categorías de publicaciones"
-      >
-        {sections.map((category, i) => (
-          <button
-            key={category}
-            className={
-              "publication-category category-" +
-              i +
-              (type === category ? " active" : "")
-            }
-            onClick={() => setType(type === category ? "" : category)}
-            aria-pressed={type === category}
-          >
-            <FileText size={19} />
-            <span>{category}</span>
-            <strong>
-              {
-                publications.filter(
-                  (a) => (a.publicationType || "Otros productos") === category,
-                ).length
+      {categories.length > 0 && (
+        <div
+          className="publication-categories"
+          role="group"
+          aria-label="Categorías de publicaciones"
+        >
+          {categories.map(({ category, index: i, count }) => (
+            <button
+              key={category}
+              className={
+                "publication-category category-" +
+                i +
+                (type === category ? " active" : "")
               }
-            </strong>
-          </button>
-        ))}
-      </div>
+              onClick={() => setType(type === category ? "" : category)}
+              aria-pressed={type === category}
+            >
+              <FileText size={19} />
+              <span>{category}</span>
+              <strong>{number(count)}</strong>
+            </button>
+          ))}
+        </div>
+      )}
       <div
         className="publication-filters"
         aria-label="Filtros de publicaciones"
@@ -324,7 +333,7 @@ export default function Publications({
             onChange={(e) => setType(e.target.value)}
           >
             <option value="">Todos los tipos</option>
-            {sections.map((t) => (
+            {categories.map(({ category: t }) => (
               <option key={t}>{t}</option>
             ))}
           </select>
@@ -366,14 +375,16 @@ export default function Publications({
           La fecha inicial debe ser anterior o igual a la fecha final.
         </div>
       ) : (
-        <p className="publication-results">
-          <Filter size={14} />
-          {number(results.length)}{" "}
-          {results.length === 1
-            ? "publicación encontrada"
-            : "publicaciones encontradas"}
-          <span>Ordenadas por fecha de publicación</span>
-        </p>
+        results.length > 0 && (
+          <p className="publication-results">
+            <Filter size={14} />
+            {number(results.length)}{" "}
+            {results.length === 1
+              ? "publicación encontrada"
+              : "publicaciones encontradas"}
+            <span>Ordenadas por fecha de publicación</span>
+          </p>
+        )
       )}
       {results.length ? (
         <div className="publication-grid">

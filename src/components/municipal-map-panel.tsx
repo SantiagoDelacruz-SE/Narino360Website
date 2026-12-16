@@ -87,11 +87,13 @@ export default function MunicipalMapPanel({
               </button>
             </div>
           )}
-          <span className="map-record-count" role="status">
-            {number(territorialRecords.length)}{" "}
-            {territorialRecords.length === 1 ? "acción" : "acciones"} ·{" "}
-            {active.length} de 64 municipios
-          </span>
+          {territorialRecords.length > 0 && (
+            <span className="map-record-count" role="status">
+              {number(territorialRecords.length)}{" "}
+              {territorialRecords.length === 1 ? "acción" : "acciones"} ·{" "}
+              {active.length} de 64 municipios
+            </span>
+          )}
         </div>
       </div>
       <div className="municipal-map-layout">
@@ -163,17 +165,20 @@ export default function MunicipalMapPanel({
                 .sort((a, b) => a.name.localeCompare(b.name, "es"))
                 .map((s) => (
                   <option key={s.code} value={s.name}>
-                    {s.name} ({s.records.length})
+                    {s.name}
+                    {s.records.length ? " (" + s.records.length + ")" : ""}
                   </option>
                 ))}
             </select>
           </div>
           <div className="municipal-list-heading">
             <h3>{current ? current.name : "Todas las acciones"}</h3>
-            <span role="status">
-              {number(records.length)}{" "}
-              {records.length === 1 ? "registro" : "registros"}
-            </span>
+            {records.length > 0 && (
+              <span role="status">
+                {number(records.length)}{" "}
+                {records.length === 1 ? "registro" : "registros"}
+              </span>
+            )}
             {selected && !municipality && (
               <button
                 className="municipal-reset"

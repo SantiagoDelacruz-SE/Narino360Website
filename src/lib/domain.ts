@@ -106,6 +106,7 @@ export type Identity = {
   username?: string;
 };
 export type ActivityInput = {
+  xUrl?: string;
   pinHash?: string;
   pinNumber?: string;
   pinSentAt?: string;
@@ -315,6 +316,18 @@ export function textField(
     throw new AppError(label + ": longitud no válida.");
   return v.trim();
 }
+export const X_ACCOUNT = "AndresPB1981";
+export function xPostUrl(value: unknown) {
+  const link = textField(value, "Enlace de X", 1000);
+  const match = link.match(
+    /^https:\/\/(?:(?:www|mobile)\.)?(?:x|twitter)\.com\/([a-z0-9_]+)\/status\/([1-9]\d{0,19})(?:\/(?:photo|video)\/\d+)?\/?(?:[?#].*)?$/i,
+  );
+  if (!match || match[1].toLowerCase() !== X_ACCOUNT.toLowerCase())
+    throw new AppError(
+      "Pega el enlace de una publicación de @" + X_ACCOUNT + " en X.",
+    );
+  return "https://x.com/" + X_ACCOUNT + "/status/" + match[2];
+}
 export function validateActivity(value: unknown): ActivityInput {
   if (!value || typeof value !== "object")
     throw new AppError("La jornada no es válida.");
@@ -322,6 +335,8 @@ export function validateActivity(value: unknown): ActivityInput {
   const recordType = a.recordType === undefined ? "Actividad" : a.recordType;
   if (!RECORD_TYPES.some((type) => type === recordType))
     throw new AppError("Tipo de registro no válido.");
+  if (a.xUrl !== undefined && recordType !== "Noticia")
+    throw new AppError("Solo una noticia puede incluir una fuente de X.");
   const num = (k: string, max: number, integer = true) => {
     const n = a[k];
     if (
@@ -390,6 +405,7 @@ export function validateActivity(value: unknown): ActivityInput {
     );
   return {
     recordType: recordType as RecordType,
+    ...(a.xUrl !== undefined ? { xUrl: xPostUrl(a.xUrl) } : {}),
     title: textField(a.title, "Título", 200),
     date,
     municipality,

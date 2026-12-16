@@ -151,6 +151,113 @@ after(async () => {
   rmSync(temp, { recursive: true, force: true });
 });
 
+test("Noticias de X validan la fuente, conservan la referencia y evitan duplicados incluso en lote", async () => {
+  const { xPostUrl } = await import("../src/lib/domain");
+  const { extractXText } = await import("../src/lib/x-news");
+  const link = "https://x.com/AndresPB1981/status/1900000000000000001";
+  const variant =
+    "https://twitter.com/andrespb1981/status/1900000000000000001/photo/1?s=20";
+  assert.equal(xPostUrl(variant), link);
+  for (const bad of [
+    "https://x.com/otro/status/15",
+    "https://x.com@host.invalid/AndresPB1981/status/1",
+    "https://x.com/AndresPB1981",
+    "http://x.com/AndresPB1981/status/1",
+  ])
+    assert.throws(() => xPostUrl(bad));
+  const embed = {
+    url: link,
+    author_url: "https://x.com/AndresPB1981",
+    html: '<blockquote><p lang="es">Plan &amp; balance<br><a href="https://x.com/">detalles</a></p></blockquote><script src="https://example.org"></script>',
+  };
+  assert.equal(extractXText(embed, link), "Plan & balance\ndetalles");
+  assert.throws(() =>
+    extractXText({ ...embed, author_url: "https://x.com/otro" }, link),
+  );
+  assert.throws(() => extractXText({ ...embed, url: link + "1" }, link));
+  assert.equal(extractXText({}, link), "");
+  const news = {
+    ...activity,
+    recordType: "Noticia",
+    title: "Informe de prensa de prueba",
+    xUrl: variant,
+  };
+  assert.equal(
+    (await request("/api/noticias-x", "POST", { url: link }, guest)).status,
+    403,
+  );
+  assert.equal(
+    (
+      await request(
+        "/api/noticias-x",
+        "POST",
+        { url: "https://x.com/otro/status/1" },
+        editor,
+      )
+    ).status,
+    400,
+  );
+  assert.equal(
+    (
+      await request(
+        "/api/jornadas",
+        "POST",
+        { ...news, recordType: "Feria" },
+        editor,
+      )
+    ).status,
+    400,
+  );
+  assert.equal(
+    (
+      await request(
+        "/api/jornadas",
+        "POST",
+        [news, { ...news, title: "Otro título" }],
+        editor,
+      )
+    ).status,
+    409,
+  );
+  assert.equal(
+    (await request("/api/jornadas", "POST", news, editor)).status,
+    201,
+  );
+  assert.equal(
+    (await request("/api/noticias-x", "POST", { url: link }, editor)).status,
+    409,
+  );
+  assert.equal(
+    (
+      await request(
+        "/api/jornadas",
+        "POST",
+        { ...news, title: "Otro título", xUrl: link },
+        editor,
+      )
+    ).status,
+    409,
+  );
+  const row = db.listActivities().find((r) => r.xUrl === link)!;
+  assert.equal(row.recordType, "Noticia");
+  assert.equal(
+    (
+      await request(
+        "/api/jornadas",
+        "PUT",
+        { ...row, title: "Editada", xUrl: undefined },
+        editor,
+      )
+    ).status,
+    200,
+  );
+  assert.equal(db.listActivities().find((r) => r.id === row.id)?.xUrl, link);
+  assert.equal(
+    (await request("/api/jornadas", "DELETE", { id: row.id }, admin)).status,
+    200,
+  );
+});
+
 test("Componentes y tipos aceptan plantillas anteriores de PISCC y noticias sin coordenadas", async () => {
   assert.deepEqual(
     [...COMPONENTS],
@@ -2192,4 +2299,39 @@ test("Un fragmento de la vista previa no se interpreta como una carga completa",
     "[10/12/26, 10:00:00 AM] Equipo: PIN INFORMATIVO 1\nFECHA: 3 octubre 2026",
   );
   assert.equal(chat.pins?.length, 1);
+});
+
+test("La vista previa de X usa oEmbed con URL fija, fecha colombiana y revisión manual si falla", async (t) => {
+  const { previewXPost } = await import("../src/lib/x-news");
+  const timestamp = Date.parse("2026-01-01T02:00:00Z");
+  const id = (BigInt(timestamp - 1288834974657) << BigInt(22)).toString();
+  const url = "https://x.com/AndresPB1981/status/" + id;
+  const mock = t.mock.method(
+    globalThis,
+    "fetch",
+    async (input: URL, options: RequestInit) => {
+      assert.equal(
+        input.origin + input.pathname,
+        "https://publish.x.com/oembed",
+      );
+      assert.equal(input.searchParams.get("url"), url);
+      assert.equal(options.redirect, "error");
+      return Response.json({
+        url,
+        author_url: "https://x.com/AndresPB1981",
+        html: "<blockquote><p>Noticia de prueba</p></blockquote>",
+      });
+    },
+  );
+  assert.deepEqual(await previewXPost(url), {
+    url,
+    text: "Noticia de prueba",
+    date: "2025-12-31",
+  });
+  mock.mock.mockImplementation(async () => new Response(null, { status: 503 }));
+  assert.deepEqual(await previewXPost(url), {
+    url,
+    text: "",
+    date: "2025-12-31",
+  });
 });

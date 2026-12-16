@@ -223,11 +223,9 @@ test("Observatorio permite publicar, filtrar, descargar y eliminar boletines", a
   await page
     .getByRole("button", { name: "Abrir componente Observatorio", exact: true })
     .click();
-  await expect(
-    page.getByRole("heading", {
-      name: "Boletines y productos del observatorio",
-    }),
-  ).toBeVisible();
+  await expect(page.getByRole("tab")).toHaveText(["Resumen"]);
+  await expect(page.locator(".component-summary article")).toHaveCount(0);
+  await page.getByText("Más opciones", { exact: true }).click();
   await expect(page.locator(".heading-actions")).toBeHidden();
   for (const item of [
     {
@@ -266,6 +264,7 @@ test("Observatorio permite publicar, filtrar, descargar y eliminar boletines", a
     await expect(dialog).not.toBeVisible();
   }
   await expect(page.locator(".publication-card")).toHaveCount(2);
+  await expect(page.locator(".publication-category")).toHaveCount(2);
   await page
     .locator(".publication-category")
     .filter({ hasText: "Boletín semanal" })
@@ -1380,7 +1379,10 @@ test("FONSET y componentes distinguen operativos y ferias; los PDF se leen con p
       exact: true,
     })
     .click();
-  await page.getByRole("tab", { name: "Documentos", exact: true }).click();
+  await expect(
+    page.getByRole("tab", { name: "Documentos", exact: true }),
+  ).toHaveCount(0);
+  await page.getByText("Más opciones", { exact: true }).click();
   await page
     .getByRole("button", { name: "Cargar publicación", exact: true })
     .click();
@@ -1793,9 +1795,11 @@ test("Informes y entregas: 49 actas sin duplicar eventos, personas sin desglose,
     (a: { title: string }) => a.title === "Segunda jornada de la misma acta",
   );
 
-  await page
-    .getByRole("tab", { name: "Entregas e impactos", exact: true })
-    .click();
+  await expect(
+    page.getByRole("tab", { name: "Entregas e impactos" }),
+  ).toHaveCount(0);
+  await page.getByText("Más opciones", { exact: true }).click();
+  await page.getByRole("button", { name: "Crear o importar informe" }).click();
   const bundle = impactFixture("ui-impacto-" + Date.now());
   const file = {
     name: "informe-sintetico.json",
@@ -2162,7 +2166,7 @@ test("Una actividad de Banco de Alimentos cubre nueve municipios, cuenta una sol
   await page
     .getByRole("combobox", { name: "Municipio", exact: true })
     .selectOption("El Tambo");
-  await expect(kpi("Actividades ejecutadas")).toHaveText("0");
+  await expect(kpi("Actividades ejecutadas")).toHaveCount(0);
   await expect(page.locator(".map-record")).toHaveCount(0);
   await page
     .getByRole("combobox", { name: "Municipio", exact: true })
@@ -2738,7 +2742,6 @@ test("Facebook institucional y calor satelital exclusivo del Observatorio", asyn
     "Mesas de trabajo",
     "Noticias",
     "Documentos",
-    "Entregas e impactos",
     "Mapa de calor",
   ]);
   await page.getByRole("tab", { name: "Mapa de calor" }).click();
@@ -2774,4 +2777,83 @@ test("Facebook institucional y calor satelital exclusivo del Observatorio", asyn
     page.getByRole("heading", { name: "Acción Unificada", exact: true }),
   ).toBeVisible();
   await expect(page.getByRole("tab", { name: "Mapa de calor" })).toHaveCount(0);
+});
+
+test("Noticias de X requieren revisión y ocultan contadores vacíos", async ({
+  page,
+}) => {
+  const url = "https://x.com/AndresPB1981/status/1900000000000000001";
+  await page.goto("/acceso");
+  await page.getByLabel("Usuario", { exact: true }).fill("admin-prueba");
+  await page
+    .getByLabel("Contraseña", { exact: true })
+    .fill("Clave-Solo-Pruebas-2026");
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true });
+  await button("Ingresar al observatorio").click();
+  await page
+    .getByRole("navigation", { name: "Navegación principal" })
+    .getByRole("button", { name: "Observatorio", exact: true })
+    .click();
+  await page.getByRole("tab", { name: "Resumen" }).click();
+  await expect(
+    page.getByRole("tab", { name: "Entregas e impactos" }),
+  ).toHaveCount(0);
+  await expect(
+    page.locator(".component-summary strong").filter({ hasText: /^0$/ }),
+  ).toHaveCount(0);
+  await button("Noticia desde X").click();
+  const dialog = page.getByRole("dialog");
+  const read = async () =>
+    (await (await page.request.get("/api/jornadas")).json()).activities;
+  const before = await read();
+  await dialog.getByLabel("Enlace de X").fill("https://x.com/otra/status/456");
+  await button("Revisar publicación").click();
+  await expect(dialog.getByRole("alert")).toContainText("@AndresPB1981");
+  await page.route(
+    "**/api/noticias-x",
+    (route) =>
+      route.fulfill({
+        json: { url, text: "Texto para revisar", date: "2026-04-01" },
+      }),
+    { times: 2 },
+  );
+  await dialog.getByLabel("Enlace de X").fill(url + "?s=20");
+  await button("Revisar publicación").click();
+  await expect(dialog.getByLabel("Título de la noticia")).toHaveValue("");
+  await dialog.getByLabel("Título de la noticia").fill("Borrador descartado");
+  await button("Cambiar enlace").click();
+  await dialog.getByLabel("Enlace de X").fill(url);
+  await button("Revisar publicación").click();
+  await expect(dialog.getByLabel("Título de la noticia")).toHaveValue("");
+  await expect(dialog.getByLabel("Resumen de la noticia")).toHaveValue(
+    "Texto para revisar",
+  );
+  await dialog
+    .getByLabel("Título de la noticia")
+    .fill("Noticia local de prueba");
+  await dialog.getByLabel("Resumen de la noticia").fill("Resumen revisado");
+  await dialog
+    .getByRole("combobox", { name: "Municipio" })
+    .selectOption("Pasto");
+  await expect(
+    dialog.getByRole("combobox", { name: "Componente" }),
+  ).toHaveValue("Observatorio");
+  await button("Publicar en Nariño 360").click();
+  await expect(dialog).toBeVisible();
+  expect(await read()).toHaveLength(before.length);
+  await dialog.getByRole("checkbox").check();
+  await button("Publicar en Nariño 360").click();
+  await expect(dialog).toHaveCount(0);
+  await page.getByRole("tab", { name: "Noticias" }).click();
+  const card = page
+    .locator(".component-record")
+    .filter({ hasText: "Noticia local de prueba" });
+  await expect(card.getByRole("link")).toHaveAttribute("href", url);
+  await expect(card).toContainText("Resumen revisado");
+  await button("Noticia desde X").click();
+  await dialog.getByLabel("Enlace de X").fill(url);
+  await button("Revisar publicación").click();
+  await expect(dialog.getByRole("alert")).toContainText("ya está registrada");
+  expect(await read()).toHaveLength(before.length + 1);
 });

@@ -72,7 +72,9 @@ export async function PUT(request: Request) {
     saveActivities(
       [
         {
-          ...validateActivity(input),
+          ...validateActivity(
+            previous.xUrl ? { ...input, xUrl: previous.xUrl } : input,
+          ),
           pinHash: previous.pinHash,
           pinNumber: previous.pinNumber,
           pinSentAt: previous.pinSentAt,
