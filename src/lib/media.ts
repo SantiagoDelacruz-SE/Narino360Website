@@ -31,19 +31,6 @@ export function readCatalog(): { assets: Asset[]; sections: string[] } {
   }
   return catalog;
 }
-// Preserve the subject of older thematic bulletins in the searchable description.
-export function applyBulletinTitle(asset: Asset, title: string) {
-  if (asset.title === title) return;
-  if (
-    (asset.publicationType === "Boletín temático" ||
-      asset.publicationType === "Boletín de investigación") &&
-    !/^Boletín .+ - \d{2}\/\d{2}\/\d{4}$/.test(asset.title)
-  ) {
-    asset.caption = [asset.title, asset.caption].filter(Boolean).join(" · ");
-  }
-  asset.title = title;
-}
-
 // Project legacy titles on read. Unrelated saves leave their metadata untouched.
 export function publicationCatalog() {
   const catalog = readCatalog();
@@ -59,7 +46,7 @@ export function publicationCatalog() {
       asset.publicationType,
       asset.publicationDate,
     );
-    if (title) applyBulletinTitle(asset, title);
+    if (title) asset.title = title;
   }
   return catalog;
 }

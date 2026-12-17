@@ -150,10 +150,13 @@ export type Activity = ActivityInput & {
   updatedAt: string;
   author: string;
 };
-export const PUBLICATION_TYPES = [
+const PERIODIC_BULLETINS = [
   "Boletín diario",
   "Boletín semanal",
   "Boletín mensual",
+] as const;
+export const PUBLICATION_TYPES = [
+  ...PERIODIC_BULLETINS,
   "Boletín de investigación",
   "Boletín temático",
   "Otros productos",
@@ -531,8 +534,8 @@ export function bulletinTitle(
   date?: string,
 ) {
   if (program !== "Observatorio" || !section) return null;
-  const type = PUBLICATION_TYPES.find(
-    (t) => t.startsWith("Boletín ") && normalize(t) === normalize(section),
+  const type = PERIODIC_BULLETINS.find(
+    (t) => normalize(t) === normalize(section),
   );
   if (!type) return null;
   return (

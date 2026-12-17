@@ -4,7 +4,6 @@ import { randomUUID } from "node:crypto";
 import sharp from "sharp";
 import { imageTask, previewBuffer, thumbnailPath } from "@/lib/images";
 import {
-  applyBulletinTitle,
   publicationCatalog,
   readCatalog,
   readAssets,
@@ -385,14 +384,11 @@ export async function PATCH(request: Request) {
           sections,
         );
         asset.publicationDate = publicationDate;
-        applyBulletinTitle(
-          asset,
-          bulletinTitle(
-            "Observatorio",
-            asset.publicationType,
-            publicationDate,
-          )!,
-        );
+        asset.title = bulletinTitle(
+          "Observatorio",
+          asset.publicationType,
+          publicationDate,
+        )!;
       } else {
         asset.title = textField(value.title, "Título", 200);
       }

@@ -183,11 +183,11 @@ anteriores y nuevos.
   investigación, temáticos y otros productos institucionales. Carga de PDF con
   título, descripción, categoría y fecha de publicación; búsqueda, filtros por
   categoría y fechas, orden cronológico, previsualización y descarga autenticada.
-  En Observatorio, el título de cada boletín se genera con su sección y la
-  fecha de publicación, por ejemplo **Boletín diario - 03/09/2026**. Para
+  En Observatorio, solo los boletines diarios, semanales y mensuales generan
+  su título a partir de la fecha, por ejemplo **Boletín diario - 03/09/2026**. Para
   corregirlo, usa **Editar título y sección** y cambia la fecha o la sección.
-  Los boletines anteriores usan el mismo formato al consultar el catálogo.
-  Los asuntos temáticos y de investigación se conservan en la descripción.
+  Los boletines temáticos y de investigación, la radiografía y El Ojo Ciudadano
+  conservan su título propio y su descripción por separado.
   El visor PDF permite cambiar de página y ajustar el zoom, se ejecuta en el
   navegador y utiliza recursos de la propia aplicación. Las descargas mantienen
   la autenticación y sus encabezados de seguridad. Administrador y Editor cargan

@@ -772,7 +772,9 @@ test("El Observatorio guarda las seis categorías y permite descargas privadas d
     assert.equal(asset.publicationType, category);
     assert.equal(
       asset.title,
-      category.startsWith("Boletín ")
+      ["Boletín diario", "Boletín semanal", "Boletín mensual"].includes(
+        category,
+      )
         ? category + " - 05/11/2026"
         : category + " de prueba",
     );
@@ -822,6 +824,18 @@ test("El Observatorio guarda las seis categorías y permite descargas privadas d
     readAssets().find((a) => a.id === ids[0])?.title,
     "Boletín diario - 29/02/2024",
   );
+  const thematicId = ids[PUBLICATION_TYPES.indexOf("Boletín temático")];
+  assert.equal(
+    await patch(
+      { action: "edit", id: thematicId, title: "Análisis regional" },
+      editor,
+    ),
+    200,
+  );
+  const updated = readAssets().find((a) => a.id === thematicId)!;
+  assert.equal(updated.title, "Análisis regional");
+  assert.equal(updated.caption, "Producto institucional de prueba");
+  assert.equal(updated.publicationDate, "2026-11-05");
   const create = { action: "create", name: "Regional" };
   assert.equal(await patch(create, editor), 403);
   assert.equal(await patch(create), 200);
@@ -887,22 +901,24 @@ test("El catálogo conserva el asunto temático, las fuentes y los títulos de o
     },
     { ...daily, id: "externo", program: "Acción Unificada" },
     { ...daily, id: "sinfecha", publicationDate: undefined },
-    { ...daily, id: "otro", publicationType: "Otros productos" },
+    {
+      ...daily,
+      id: "otro",
+      publicationType: "Otros productos",
+      title: "EL OJO CIUDADANO",
+    },
+    {
+      ...daily,
+      id: "radiografia",
+      publicationType: "Radiografia criminologica",
+      title: "Radiografía del homicidio",
+    },
   ];
   try {
     writeAssets(items);
     const { assets } = publicationCatalog();
-    assert.deepEqual(
-      assets.map((a) => a.title),
-      [
-        "Boletín diario - 05/03/2026",
-        "Boletín temático - 05/03/2026",
-        daily.title,
-        daily.title,
-        daily.title,
-      ],
-    );
-    assert.equal(assets[1].caption, "Análisis regional · Informe");
+    assert.equal(assets[0].title, "Boletín diario - 05/03/2026");
+    assert.deepEqual(assets.slice(1), readAssets().slice(1));
     assert.equal(readAssets()[0].title, daily.title);
   } finally {
     writeAssets(before);

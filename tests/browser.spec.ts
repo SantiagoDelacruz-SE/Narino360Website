@@ -2508,6 +2508,13 @@ test("Menú, gestión de boletines y revisión de pines de WhatsApp", async ({
     .getByLabel("Tipo de publicación", { exact: true })
     .selectOption("Boletín diario");
   await dialog.getByLabel("Fecha de publicación").fill("2026-08-01");
+  const kind = dialog.getByLabel("Tipo de publicación", { exact: true });
+  const title = dialog.getByLabel("Título", { exact: true });
+  await expect(title).toHaveValue("Boletín diario - 01/08/2026");
+  await kind.selectOption("Boletín temático");
+  await expect(title).toBeEditable();
+  await expect(title).toHaveValue("Boletín para editar");
+  await kind.selectOption("Boletín diario");
   await dialog.locator('input[type="file"]').setInputFiles({
     name: "edicion.pdf",
     mimeType: "application/pdf",
