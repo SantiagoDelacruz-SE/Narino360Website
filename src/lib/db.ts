@@ -2,7 +2,7 @@ import { DatabaseSync } from "node:sqlite";
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { duplicateChecker } from "./pins";
-import { AppError, type Activity, type ActivityInput } from "./domain";
+import { AppError, COUNCIL, type Activity, type ActivityInput } from "./domain";
 import { migrateUserRoles, migratePiscc } from "./migrations";
 import { ensureImpactSchema } from "./impact-schema";
 import { ensureFonsetSchema } from "./fonset-schema";
@@ -82,6 +82,16 @@ export function saveActivities(
       )
         throw new AppError("Esta publicación de X ya está registrada.", 409);
       sources.add(xUrl);
+    }
+    if (items.some((a) => a.recordType === COUNCIL)) {
+      const duplicate = duplicateChecker(
+        listActivities().filter((a) => a.id !== id && a.recordType === COUNCIL),
+      );
+      if (items.some((a) => a.recordType === COUNCIL && duplicate(a)))
+        throw new AppError(
+          "Ya existe un consejo de seguridad con esa fecha y alcance territorial.",
+          409,
+        );
     }
     if (id === undefined && batch) {
       const duplicate = duplicateChecker(listActivities());

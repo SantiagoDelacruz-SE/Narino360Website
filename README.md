@@ -201,7 +201,21 @@ valores pendientes; no pasa la validación hasta completar los campos obligatori
 como fecha, municipio, objetivo y resumen. No incluye datos de demostración
 importables por accidente.
 
-Selecciona **Tipo de registro** (Actividad, Operativo, Feria, Mesa de trabajo o Noticia) y el
+Para **Consejo de seguridad**, entra por **Jornadas y actividades → Nueva jornada**.
+Indica la fecha y el alcance. El título se genera a partir del territorio. Estos
+registros son independientes de los componentes y no admiten datos del caso,
+resultados, PIN ni evidencias adjuntas. El acceso **Consejos de seguridad** filtra
+la lista de jornadas.
+
+- **Municipal** permite uno o varios municipios en el mismo registro.
+- **Departamental** cuenta como consejo sin sumar municipios ni aparecer en el mapa.
+- **Cordillera** requiere un registro por municipio. El mapa lo muestra en su
+  municipio. En **Vista general**, los registros de la Cordillera con la misma
+  fecha cuentan como una sola sesión. El resto de los consejos se cuenta por
+  registro, incluso si comparten fecha.
+
+Para los demás tipos, selecciona **Tipo de registro** (Actividad, Operativo,
+Feria, Mesa de trabajo o Noticia) y el
 componente. También puedes entrar desde **Componentes** y usar **Registrar
 operativo**, **Registrar feria**, **Registrar mesa de trabajo** o **Publicar noticia** para completar esos campos
 automáticamente. Las noticias se consultan en su componente y en el registro, y

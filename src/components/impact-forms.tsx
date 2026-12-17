@@ -5,6 +5,7 @@ import {
   activityMunicipalities,
   normalize,
   recordTypeOf,
+  COUNCIL,
   type Activity,
   type Asset,
   type Component,
@@ -403,6 +404,7 @@ export function DeliveryForm({
   const options = activities.filter(
     (a) =>
       recordTypeOf(a) !== "Noticia" &&
+      a.recordType !== COUNCIL &&
       (!activitySearch ||
         normalize(
           a.title + " " + activityMunicipalities(a).join(" ") + " " + a.id,

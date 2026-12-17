@@ -21,6 +21,7 @@ import {
 } from "@/lib/http";
 import {
   AppError,
+  COUNCIL,
   normalize,
   textField,
   publicationMetadata,
@@ -144,7 +145,11 @@ export async function POST(request: Request) {
     if (
       activityId !== null &&
       (!Number.isSafeInteger(activityId) ||
-        !db().prepare("SELECT id FROM jornadas WHERE id=?").get(activityId))
+        !db()
+          .prepare(
+            "SELECT id FROM jornadas WHERE id=? AND COALESCE(json_extract(payload,'$.recordType'),'')<>?",
+          )
+          .get(activityId, COUNCIL))
     )
       throw new AppError("Jornada asociada no válida.");
     const metadata: Pick<Asset, "publicationType" | "publicationDate"> =

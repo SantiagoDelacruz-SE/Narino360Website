@@ -1,6 +1,6 @@
 "use client";
 import { Upload } from "lucide-react";
-import type { ActivityInput } from "@/lib/domain";
+import { COUNCIL, type ActivityInput } from "@/lib/domain";
 import { duplicateChecker } from "@/lib/pins";
 import { api } from "./api";
 
@@ -58,9 +58,15 @@ export default function ActivityBatch({
           {rows.map((item, i) => (
             <li key={i}>
               {matches[i] && <b>Repetida · </b>}
-              {item.date} · {item.title} ·{" "}
-              {(item.municipalities || [item.municipality]).join(", ")} ·{" "}
-              {item.program}
+              {item.date} · {item.title}
+              {item.recordType !== COUNCIL && (
+                <>
+                  {" "}
+                  · {(item.municipalities || [item.municipality]).join(
+                    ", ",
+                  )} · {item.program}
+                </>
+              )}
             </li>
           ))}
         </ol>

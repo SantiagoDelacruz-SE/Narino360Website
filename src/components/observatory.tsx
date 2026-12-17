@@ -41,6 +41,8 @@ import {
   MUNICIPALITIES,
   COMPONENTS,
   RECORD_TYPES,
+  COUNCIL,
+  territoryLabel,
   recordTypeOf,
   activityMunicipalities,
   activityMetrics,
@@ -222,6 +224,10 @@ export default function Observatory({
     [territorial, municipality],
   );
   const covered = totals.municipalityCount;
+  const councils = territorial.filter((a) => a.recordType === COUNCIL);
+  const departmental = councils.filter(
+    (a) => a.councilScope === "Departamental",
+  ).length;
   const resultValue = (value: number | null) =>
     value === null && totals.sharedResultCount
       ? "Sin desglose municipal"
@@ -308,11 +314,13 @@ export default function Observatory({
         Envio_WhatsApp: a.pinSentAt || "",
         Fecha: a.date,
         Titulo: a.title,
-        Municipio: activityMunicipalities(a).join("; "),
+        Municipio: activityMunicipalities(a).join("; ") || territoryLabel(a),
         Alcance_resultados:
-          activityMunicipalities(a).length > 1
-            ? "Total de la actividad; sin desglose municipal"
-            : "Municipal",
+          a.recordType === COUNCIL
+            ? ""
+            : activityMunicipalities(a).length > 1
+              ? "Total de la actividad; sin desglose municipal"
+              : "Municipal",
         Componente: a.program,
         Tipo: recordTypeOf(a),
         Fuente_X: a.xUrl ?? "",
@@ -486,7 +494,13 @@ export default function Observatory({
               {canEdit && (
                 <button
                   className="button primary"
-                  onClick={() => setModal({ type: "activity" })}
+                  onClick={() =>
+                    setModal({
+                      type: "activity",
+                      initialRecordType:
+                        recordType === COUNCIL ? COUNCIL : undefined,
+                    })
+                  }
                 >
                   <Plus size={17} />
                   Nueva jornada
@@ -572,7 +586,11 @@ export default function Observatory({
                   <span className="sr-only">Componente</span>
                   <select
                     value={program}
-                    onChange={(e) => setProgram(e.target.value)}
+                    onChange={(e) => {
+                      setProgram(e.target.value);
+                      if (e.target.value && recordType === COUNCIL)
+                        setRecordType("");
+                    }}
                   >
                     <option value="">Todos los componentes</option>
                     {COMPONENTS.map((p) => (
@@ -597,7 +615,10 @@ export default function Observatory({
                   <select
                     aria-label="Filtrar tipo de registro"
                     value={recordType}
-                    onChange={(e) => setRecordType(e.target.value)}
+                    onChange={(e) => {
+                      setRecordType(e.target.value);
+                      if (e.target.value === COUNCIL) setProgram("");
+                    }}
                   >
                     <option value="">Todos los registros</option>
                     {RECORD_TYPES.map((type) => (
@@ -704,7 +725,9 @@ export default function Observatory({
                       label="Actividades ejecutadas"
                       value={number(
                         territorial.filter(
-                          (a) => recordTypeOf(a) !== "Operativo",
+                          (a) =>
+                            recordTypeOf(a) !== "Operativo" &&
+                            a.recordType !== COUNCIL,
                         ).length,
                       )}
                       note="Jornadas, ferias y mesas de trabajo"
@@ -720,6 +743,23 @@ export default function Observatory({
                       )}
                       note="Operativos registrados"
                       color="rose"
+                    />
+                    <Kpi
+                      icon={ShieldCheck}
+                      label="Consejos de seguridad"
+                      value={number(totals.councilCount)}
+                      note={
+                        totals.councilCount < councils.length
+                          ? "La Cordillera cuenta una vez por fecha"
+                          : departmental
+                            ? departmental +
+                              (departmental === 1
+                                ? " departamental"
+                                : " departamentales") +
+                              " fuera del mapa"
+                            : "Con alcance municipal"
+                      }
+                      color="blue"
                     />
                     <Kpi
                       icon={MapPin}
@@ -932,7 +972,11 @@ export default function Observatory({
             <section className="panel">
               <div className="panel-heading">
                 <div>
-                  <h2>Registro de jornadas</h2>
+                  <h2>
+                    {recordType === COUNCIL
+                      ? "Consejos de seguridad"
+                      : "Registro de jornadas"}
+                  </h2>
                   {filtered.length > 0 && (
                     <p>{number(filtered.length)} registros en la consulta</p>
                   )}
@@ -963,6 +1007,24 @@ export default function Observatory({
                   />
                 </label>
               </div>
+              {activities.some((a) => a.recordType === COUNCIL) && (
+                <div className="council-switch">
+                  <button
+                    type="button"
+                    className="text-link"
+                    aria-pressed={recordType === COUNCIL}
+                    onClick={() => {
+                      setProgram("");
+                      setRecordType(recordType === COUNCIL ? "" : COUNCIL);
+                    }}
+                  >
+                    <ShieldCheck size={16} />
+                    {recordType === COUNCIL
+                      ? "Ver todos los tipos"
+                      : "Consejos de seguridad"}
+                  </button>
+                </div>
+              )}
               <ActivityTable
                 rows={filtered}
                 canEdit={canEdit}
@@ -1411,6 +1473,21 @@ function Empty({
   );
 }
 function ActivityDetail({ activity: a }: { activity: Activity }) {
+  if (a.recordType === COUNCIL)
+    return (
+      <div className="activity-detail">
+        <div className="detail-meta">
+          <span>
+            <CalendarDays size={15} />
+            {formatDate(a.date)}
+          </span>
+          <span>
+            <MapPin size={15} />
+            {territoryLabel(a)}
+          </span>
+        </div>
+      </div>
+    );
   return (
     <div className="activity-detail">
       <span className="program-tag">
@@ -2034,30 +2111,37 @@ function ActivityTable({
                     <a href={a.xUrl} target="_blank" rel="noopener noreferrer">
                       Ver fuente en X
                     </a>
-                  ) : (
+                  ) : a.recordType === COUNCIL ? null : (
                     a.pisccGoal || "Sin meta PISCC asociada"
                   )}
                 </small>
               </td>
-              <td>{activityMunicipalities(a).join(", ")}</td>
+              <td>{territoryLabel(a)}</td>
               <td>
-                <span
-                  className={
-                    "program-tag program-" + COMPONENTS.indexOf(a.program)
-                  }
-                >
-                  {a.program}
-                </span>
+                {a.program ? (
+                  <span
+                    className={
+                      "program-tag program-" + COMPONENTS.indexOf(a.program)
+                    }
+                  >
+                    {a.program}
+                  </span>
+                ) : (
+                  "—"
+                )}
               </td>
               <td>
-                {a.people === 0 || recordTypeOf(a) === "Noticia"
+                {a.people === 0 ||
+                a.recordType === COUNCIL ||
+                recordTypeOf(a) === "Noticia"
                   ? "—"
                   : number(a.people)}
-                {activityMunicipalities(a).length > 1 && (
-                  <small className="form-help">
-                    Total compartido · sin desglose municipal
-                  </small>
-                )}
+                {a.recordType !== COUNCIL &&
+                  activityMunicipalities(a).length > 1 && (
+                    <small className="form-help">
+                      Total compartido · sin desglose municipal
+                    </small>
+                  )}
               </td>
               {!compact && <td>{formatDate(a.date)}</td>}
               <td>

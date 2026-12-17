@@ -4,6 +4,11 @@ import { Save, Sparkles, FileJson } from "lucide-react";
 import {
   MUNICIPALITIES,
   COMPONENTS,
+  COUNCIL,
+  COUNCIL_SCOPES,
+  CORDILLERA,
+  councilTitle,
+  type CouncilScope,
   RECORD_TYPES,
   recordTypeOf,
   activityMunicipalities,
@@ -50,8 +55,13 @@ export default function ActivityForm({
     [busy, setBusy] = useState(false),
     [importError, setImportError] = useState(""),
     [importRows, setImportRows] = useState<ActivityInput[] | null>(null);
-  const multiple =
-    draft.program === "Banco de Alimentos" || municipalities.length > 1;
+  const council = draft.recordType === COUNCIL;
+  const [scope, setScope] = useState<CouncilScope>(
+    activity?.councilScope ?? "Municipal",
+  );
+  const multiple = council
+    ? scope === "Municipal"
+    : draft.program === "Banco de Alimentos" || municipalities.length > 1;
   const field = (key: string) => ({
     value: draft[key] ?? "",
     onChange: (
@@ -59,6 +69,17 @@ export default function ActivityForm({
         HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement
       >,
     ) => {
+      if (key === "recordType" && (council || event.target.value === COUNCIL)) {
+        setMunicipalities([]);
+        setMunicipalitySearch("");
+        setScope("Municipal");
+        setDraft({
+          ...draft,
+          municipality: "",
+          recordType: event.target.value,
+        });
+        return;
+      }
       setDraft({ ...draft, [key]: event.target.value });
       if (key === "municipality")
         setMunicipalities(event.target.value ? [event.target.value] : []);
@@ -70,14 +91,16 @@ export default function ActivityForm({
     setError("");
     try {
       const data = Object.fromEntries(new FormData(event.currentTarget));
-      const numbers = [
-        "latitude",
-        "longitude",
-        "people",
-        "families",
-        "weaponsSeized",
-        "weaponsVoluntary",
-      ];
+      const numbers = council
+        ? []
+        : [
+            "latitude",
+            "longitude",
+            "people",
+            "families",
+            "weaponsSeized",
+            "weaponsVoluntary",
+          ];
       for (const name of numbers)
         (data as Record<string, unknown>)[name] =
           (name === "latitude" || name === "longitude" || name === "people") &&
@@ -86,11 +109,13 @@ export default function ActivityForm({
             : Number(data[name]);
       const validated = validateActivity({
         ...data,
-        ...(multiple
-          ? { municipalities }
-          : activity?.municipalities
-            ? { municipalities: [String(data.municipality)] }
-            : {}),
+        ...(council
+          ? { councilScope: scope, municipalities }
+          : multiple
+            ? { municipalities }
+            : activity?.municipalities
+              ? { municipalities: [String(data.municipality)] }
+              : {}),
         budgetApproved: activity?.budgetApproved ?? 0,
         budgetExecuted: activity?.budgetExecuted ?? 0,
       });
@@ -127,7 +152,7 @@ export default function ActivityForm({
   }
   return (
     <div>
-      {!activity && (
+      {!activity && !council && (
         <details className="import-panel">
           <summary>
             <Sparkles size={16} /> Asistir carga desde boletín o archivo
@@ -217,115 +242,173 @@ export default function ActivityForm({
             required
             {...field("recordType")}
           >
-            {RECORD_TYPES.filter(
-              (type) => !activity?.xUrl || type === "Noticia",
-            ).map((type) => (
+            {RECORD_TYPES.filter((type) => {
+              if (activity?.recordType === COUNCIL) return type === COUNCIL;
+              if (type === COUNCIL) return !activity && !initialProgram;
+              return !activity?.xUrl || type === "Noticia";
+            }).map((type) => (
               <option key={type}>{type}</option>
             ))}
           </select>
         </label>
-        {activity?.xUrl && (
-          <a
-            className="text-link"
-            target="_blank"
-            rel="noopener noreferrer"
-            href={activity.xUrl}
-          >
-            Ver publicación original en X
-          </a>
-        )}
-        <label>
-          Título del registro
-          <input
-            name="title"
-            required
-            maxLength={200}
-            {...field("title")}
-            placeholder="Nombre de la actividad o intervención"
-          />
-        </label>
-        <div className="field-grid">
-          <label>
-            Fecha
-            <input name="date" type="date" required {...field("date")} />
-          </label>
-          {!multiple && (
-            <label>
-              Municipio
-              <select
-                name="municipality"
-                aria-label="Municipio"
-                required
-                {...field("municipality")}
+        {council ? (
+          <>
+            <div className="field-grid">
+              <label>
+                Fecha
+                <input name="date" type="date" required {...field("date")} />
+              </label>
+              <label>
+                Alcance del consejo
+                <select
+                  value={scope}
+                  onChange={(e) => {
+                    setScope(e.target.value as CouncilScope);
+                    setMunicipalities([]);
+                    setMunicipalitySearch("");
+                    setDraft({ ...draft, municipality: "" });
+                  }}
+                >
+                  {COUNCIL_SCOPES.map((v) => (
+                    <option key={v}>{v}</option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            {scope === "Cordillera" && (
+              <label>
+                Municipio de la Cordillera
+                <select
+                  required
+                  value={municipalities[0] ?? ""}
+                  onChange={(e) =>
+                    setMunicipalities(e.target.value ? [e.target.value] : [])
+                  }
+                >
+                  <option value="">Selecciona un municipio</option>
+                  {CORDILLERA.map((m) => (
+                    <option key={m}>{m}</option>
+                  ))}
+                </select>
+              </label>
+            )}
+            <p className="form-help">
+              {scope === "Departamental"
+                ? "Este consejo se cuenta una vez y no suma municipios al mapa."
+                : scope === "Cordillera"
+                  ? "Crea un registro por municipio. En la vista general, la Cordillera cuenta como un solo consejo por fecha."
+                  : "Selecciona uno o varios municipios para registrar un único consejo."}
+            </p>
+          </>
+        ) : (
+          <>
+            {activity?.xUrl && (
+              <a
+                className="text-link"
+                target="_blank"
+                rel="noopener noreferrer"
+                href={activity.xUrl}
               >
-                <option value="">Selecciona un municipio</option>
-                {MUNICIPALITIES.map((m) => (
-                  <option key={m}>{m}</option>
-                ))}
-              </select>
+                Ver publicación original en X
+              </a>
+            )}
+            <label>
+              Título del registro
+              <input
+                name="title"
+                required
+                maxLength={200}
+                {...field("title")}
+                placeholder="Nombre de la actividad o intervención"
+              />
             </label>
-          )}
-          <label>
-            Componente
-            <select
-              name="program"
-              aria-label="Componente"
-              required
-              {...field("program")}
-              onChange={(e) => {
-                setDraft({ ...draft, program: e.target.value });
-                if (
-                  e.target.value === "Banco de Alimentos" &&
-                  !municipalities.length &&
-                  draft.municipality
-                )
-                  setMunicipalities([String(draft.municipality)]);
-              }}
-            >
-              <option value="">Selecciona un componente</option>
-              {COMPONENTS.map((p) => (
-                <option key={p}>{p}</option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Meta PISCC
-            <input
-              name="pisccGoal"
-              maxLength={1000}
-              {...field("pisccGoal")}
-              placeholder="Código o descripción de la meta"
-            />
-          </label>
-          <label>
-            Latitud de referencia (opcional)
-            <input
-              name="latitude"
-              type="number"
-              step="any"
-              min="0"
-              max="3.5"
-              {...field("latitude")}
-              placeholder="Ej. 1.21"
-            />
-          </label>
-          <label>
-            Longitud de referencia (opcional)
-            <input
-              name="longitude"
-              type="number"
-              step="any"
-              min="-79.5"
-              max="-75.5"
-              {...field("longitude")}
-              placeholder="Ej. -77.28"
-            />
-          </label>
-        </div>
+            <div className="field-grid">
+              <label>
+                Fecha
+                <input name="date" type="date" required {...field("date")} />
+              </label>
+              {!multiple && (
+                <label>
+                  Municipio
+                  <select
+                    name="municipality"
+                    aria-label="Municipio"
+                    required
+                    {...field("municipality")}
+                  >
+                    <option value="">Selecciona un municipio</option>
+                    {MUNICIPALITIES.map((m) => (
+                      <option key={m}>{m}</option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              <label>
+                Componente
+                <select
+                  name="program"
+                  aria-label="Componente"
+                  required
+                  {...field("program")}
+                  onChange={(e) => {
+                    setDraft({ ...draft, program: e.target.value });
+                    if (
+                      e.target.value === "Banco de Alimentos" &&
+                      !municipalities.length &&
+                      draft.municipality
+                    )
+                      setMunicipalities([String(draft.municipality)]);
+                  }}
+                >
+                  <option value="">Selecciona un componente</option>
+                  {COMPONENTS.map((p) => (
+                    <option key={p}>{p}</option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Meta PISCC
+                <input
+                  name="pisccGoal"
+                  maxLength={1000}
+                  {...field("pisccGoal")}
+                  placeholder="Código o descripción de la meta"
+                />
+              </label>
+              <label>
+                Latitud de referencia (opcional)
+                <input
+                  name="latitude"
+                  type="number"
+                  step="any"
+                  min="0"
+                  max="3.5"
+                  {...field("latitude")}
+                  placeholder="Ej. 1.21"
+                />
+              </label>
+              <label>
+                Longitud de referencia (opcional)
+                <input
+                  name="longitude"
+                  type="number"
+                  step="any"
+                  min="-79.5"
+                  max="-75.5"
+                  {...field("longitude")}
+                  placeholder="Ej. -77.28"
+                />
+              </label>
+            </div>
+          </>
+        )}
         {multiple && (
           <fieldset className="activity-municipalities">
             <legend>
-              Municipios de la actividad ({municipalities.length} seleccionados)
+              {council
+                ? "Municipios del consejo"
+                : "Municipios de la actividad"}{" "}
+              ({municipalities.length} seleccionados)
             </legend>
             {municipalities.length > 0 && (
               <p className="activity-selected-municipalities">
@@ -358,68 +441,89 @@ export default function ActivityForm({
                 </label>
               ))}
             </div>
-            <p className="form-help">
-              Marca uno o varios municipios. Se guarda una sola actividad y se
-              muestra su presencia en cada municipio, sin distribuir personas ni
-              otros resultados.
-            </p>
+            {!council && (
+              <p className="form-help">
+                Marca uno o varios municipios. Se guarda una sola actividad y se
+                muestra su presencia en cada municipio, sin distribuir personas
+                ni otros resultados.
+              </p>
+            )}
           </fieldset>
         )}
-        <p className="form-help">
-          El mapa usa los municipios seleccionados. Puedes dejar ambas
-          coordenadas vacías o conservar una referencia municipal en formato
-          decimal; no se presenta como lugar exacto de ejecución. Las noticias
-          no se incluyen en el mapa ni en los indicadores de intervenciones.
-        </p>
-        <div className="form-section-title">Resultados de la intervención</div>
-        <div className="field-grid">
-          {[
-            ["people", "Personas beneficiadas"],
-            ["families", "Familias beneficiadas"],
-            ["weaponsSeized", "Armas incautadas"],
-            ["weaponsVoluntary", "Armas entregadas voluntariamente"],
-          ].map(([key, label]) => (
-            <label key={key}>
-              {label}
-              <input
-                name={key}
-                type="number"
-                step="1"
-                min="0"
-                max="10000000"
-                required={key !== "people"}
-                placeholder={key === "people" ? "Sin desagregar" : undefined}
-                value={draft[key] ?? (key === "people" ? "" : 0)}
-                onChange={(e) => setDraft({ ...draft, [key]: e.target.value })}
+        {council ? (
+          <div className="notice" aria-live="polite">
+            <strong>{councilTitle(scope, municipalities)}</strong>
+            <p>
+              El título se genera automáticamente. Solo se guarda la fecha y el
+              alcance territorial, sin componente ni detalles del caso.
+            </p>
+          </div>
+        ) : (
+          <>
+            <p className="form-help">
+              El mapa usa los municipios seleccionados. Puedes dejar ambas
+              coordenadas vacías o conservar una referencia municipal en formato
+              decimal; no se presenta como lugar exacto de ejecución. Las
+              noticias no se incluyen en el mapa ni en los indicadores de
+              intervenciones.
+            </p>
+            <div className="form-section-title">
+              Resultados de la intervención
+            </div>
+            <div className="field-grid">
+              {[
+                ["people", "Personas beneficiadas"],
+                ["families", "Familias beneficiadas"],
+                ["weaponsSeized", "Armas incautadas"],
+                ["weaponsVoluntary", "Armas entregadas voluntariamente"],
+              ].map(([key, label]) => (
+                <label key={key}>
+                  {label}
+                  <input
+                    name={key}
+                    type="number"
+                    step="1"
+                    min="0"
+                    max="10000000"
+                    required={key !== "people"}
+                    placeholder={
+                      key === "people" ? "Sin desagregar" : undefined
+                    }
+                    value={draft[key] ?? (key === "people" ? "" : 0)}
+                    onChange={(e) =>
+                      setDraft({ ...draft, [key]: e.target.value })
+                    }
+                  />
+                </label>
+              ))}
+            </div>
+            <p className="form-help">
+              Si no tienes la cifra de personas para esta jornada, deja el campo
+              vacío. Se mostrará «Sin desagregar». Registra los totales por
+              línea en Entregas e impactos, sin repetirlos en cada evento.
+            </p>
+            <label>
+              Objetivo
+              <textarea
+                name="objective"
+                rows={2}
+                maxLength={4000}
+                required
+                {...field("objective")}
               />
             </label>
-          ))}
-        </div>
-        <p className="form-help">
-          Si no tienes la cifra de personas para esta jornada, deja el campo
-          vacío. Se mostrará «Sin desagregar». Registra los totales por línea en
-          Entregas e impactos, sin repetirlos en cada evento.
-        </p>
-        <label>
-          Objetivo
-          <textarea
-            name="objective"
-            rows={2}
-            maxLength={4000}
-            required
-            {...field("objective")}
-          />
-        </label>
-        <label>
-          Resumen operativo y resultados
-          <textarea
-            name="summary"
-            rows={4}
-            maxLength={8000}
-            required
-            {...field("summary")}
-          />
-        </label>
+            <label>
+              Resumen operativo y resultados
+              <textarea
+                name="summary"
+                rows={4}
+                maxLength={8000}
+                required
+                {...field("summary")}
+              />
+            </label>
+          </>
+        )}
         {error && (
           <div className="notice error" role="alert">
             {error}

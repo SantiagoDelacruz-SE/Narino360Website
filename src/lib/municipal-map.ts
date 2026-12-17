@@ -1,5 +1,6 @@
 import {
   COMPONENTS,
+  COUNCIL,
   recordTypeOf,
   activityMunicipalities,
   type Activity,
@@ -14,6 +15,8 @@ export const COMPONENT_COLORS: Record<Component, string> = {
   "Cultivos para la Paz": "#896633",
   "Acción Unificada": "#DA1C24",
 };
+export const COUNCIL_MAP_LABEL = "Consejos de seguridad";
+export const COUNCIL_COLOR = "#6d4299";
 export const RECURRENCE_SCALE = [
   { label: "0", min: 0, color: "#FFFFFF" },
   { label: "1", min: 1, color: "#10A13B" },
@@ -30,7 +33,11 @@ export type MunicipalSummary = {
   name: string;
   anchor: number[];
   records: Activity[];
-  components: { name: Component; count: number; color: string }[];
+  components: {
+    name: Component | typeof COUNCIL_MAP_LABEL;
+    count: number;
+    color: string;
+  }[];
 };
 
 // All geographic views use the declared municipality. Legacy coordinates are
@@ -49,11 +56,18 @@ export function summarizeMunicipalities(
     return {
       ...properties,
       records,
-      components: COMPONENTS.map((name) => ({
-        name,
-        count: records.filter((a) => a.program === name).length,
-        color: COMPONENT_COLORS[name],
-      })).filter((component) => component.count > 0),
+      components: [
+        ...COMPONENTS.map((name) => ({
+          name,
+          count: records.filter((a) => a.program === name).length,
+          color: COMPONENT_COLORS[name],
+        })),
+        {
+          name: COUNCIL_MAP_LABEL,
+          color: COUNCIL_COLOR,
+          count: records.filter((a) => a.recordType === COUNCIL).length,
+        } as const,
+      ].filter((component) => component.count > 0),
     };
   });
 }

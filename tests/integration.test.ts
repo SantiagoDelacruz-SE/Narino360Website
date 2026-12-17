@@ -2412,3 +2412,91 @@ test("La vista previa de X usa oEmbed con URL fija, fecha colombiana y exige tex
   );
   await assert.rejects(previewXPost(url), /verificar/);
 });
+
+test("Consejos independientes, sin texto libre, archivos públicos ni duplicados", async () => {
+  const base = {
+    ...activity,
+    recordType: "Consejo de seguridad",
+    date: "2026-06-19",
+    councilScope: "Departamental",
+  };
+  const local = {
+    ...base,
+    councilScope: "Municipal",
+    municipalities: ["Mallama", "Ricaurte"],
+  };
+  const post = (data: unknown) =>
+    request("/api/jornadas", "POST", data, editor);
+  assert.equal((await post([base, base])).status, 409);
+  assert.equal((await post([local, base])).status, 201);
+  const rows = db
+    .listActivities()
+    .filter((a) => a.recordType === base.recordType);
+  assert.equal(rows.length, 2);
+  const dep = rows.find((a) => a.councilScope === "Departamental")!;
+  const shared = rows.find((a) => a.councilScope === "Municipal")!;
+  assert.equal(dep.title, "Consejo de seguridad departamental");
+  assert.equal(shared.title, "Consejo de seguridad Mallama y Ricaurte");
+  assert.deepEqual(dep.municipalities, []);
+  for (const row of rows) {
+    assert.equal(row.program, "");
+    assert.equal(row.objective, "");
+    assert.equal(row.summary, "");
+    assert.equal(row.pisccGoal, "");
+    assert.equal(row.people, null);
+    assert.equal(row.latitude, null);
+  }
+  assert.equal(
+    (await post({ ...local, municipalities: ["Ricaurte", "Mallama"] })).status,
+    409,
+  );
+  assert.equal(
+    (await request("/api/jornadas", "PUT", { ...base, id: shared.id }, editor))
+      .status,
+    409,
+  );
+  assert.equal(
+    (
+      await request(
+        "/api/jornadas",
+        "PUT",
+        { ...base, id: shared.id, date: "2026-06-20" },
+        editor,
+      )
+    ).status,
+    200,
+  );
+  const form = new FormData();
+  form.set("kind", "evidencia");
+  form.set("title", "Prueba");
+  form.set("activityId", String(dep.id));
+  form.set(
+    "file",
+    new Blob(
+      [
+        new Uint8Array(
+          await sharp({
+            create: {
+              width: 10,
+              height: 10,
+              channels: 3,
+              background: "#ffffff",
+            },
+          })
+            .png()
+            .toBuffer(),
+        ),
+      ],
+      { type: "image/png" },
+    ),
+    "prueba.png",
+  );
+  const result = await request("/api/media", "POST", form, editor);
+  assert.equal(result.status, 400);
+  assert.match((await result.json()).error, /Jornada asociada/);
+  for (const row of rows)
+    assert.equal(
+      (await request("/api/jornadas", "DELETE", { id: row.id }, admin)).status,
+      200,
+    );
+});

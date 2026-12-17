@@ -4,6 +4,7 @@ import { useContext, useEffect, useRef, useState } from "react";
 import { Upload } from "lucide-react";
 import {
   MUNICIPALITIES,
+  COUNCIL,
   activityMunicipalities,
   COMPONENTS,
   type Component,
@@ -255,11 +256,13 @@ export default function MediaUpload({
               Jornada asociada
               <select name="activityId">
                 <option value="">Sin jornada asociada</option>
-                {activities.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.title} · {activityMunicipalities(a).join(", ")}
-                  </option>
-                ))}
+                {activities
+                  .filter((a) => a.recordType !== COUNCIL)
+                  .map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {a.title} · {activityMunicipalities(a).join(", ")}
+                    </option>
+                  ))}
               </select>
             </label>
           </>

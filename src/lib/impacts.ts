@@ -1,7 +1,7 @@
 import { audit, db } from "./db";
 import { randomUUID } from "node:crypto";
 import { readAssets } from "./media";
-import { AppError, recordTypeOf } from "./domain";
+import { AppError, COUNCIL, recordTypeOf } from "./domain";
 import type {
   Delivery,
   DeliveryInput,
@@ -141,9 +141,12 @@ function checkDelivery(input: DeliveryInput, id?: number) {
     const row = db()
       .prepare("SELECT payload FROM jornadas WHERE id=?")
       .get(activityId) as { payload: string } | undefined;
-    if (!row || recordTypeOf(JSON.parse(row.payload)) === "Noticia")
+    if (
+      !row ||
+      ["Noticia", COUNCIL].includes(recordTypeOf(JSON.parse(row.payload)))
+    )
       throw new AppError(
-        "Selecciona una jornada existente; las noticias no son intervenciones.",
+        "Selecciona una jornada existente que admita entregas.",
       );
   }
 }

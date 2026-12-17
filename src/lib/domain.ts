@@ -16,11 +16,26 @@ export type Program = Component;
 export function currentComponent(name: string) {
   return name.trim().toUpperCase() === "PISCC" ? "Acción Unificada" : name;
 }
+export const COUNCIL = "Consejo de seguridad";
+export const COUNCIL_SCOPES = [
+  "Municipal",
+  "Departamental",
+  "Cordillera",
+] as const;
+export type CouncilScope = (typeof COUNCIL_SCOPES)[number];
+export const CORDILLERA = [
+  "Taminango",
+  "El Rosario",
+  "Leiva",
+  "Policarpa",
+  "Cumbitara",
+];
 export const RECORD_TYPES = [
   "Actividad",
   "Operativo",
   "Feria",
   "Mesa de trabajo",
+  COUNCIL,
   "Noticia",
 ] as const;
 export type RecordType = (typeof RECORD_TYPES)[number];
@@ -115,7 +130,8 @@ export type ActivityInput = {
   date: string;
   municipality: string;
   municipalities?: string[];
-  program: Program;
+  program: Program | "";
+  councilScope?: CouncilScope;
   latitude: number | null;
   longitude: number | null;
   people: number | null;
@@ -165,7 +181,22 @@ export function activityMunicipalities(
 ): string[] {
   return activity.municipalities?.length
     ? [...new Set(activity.municipalities)]
-    : [activity.municipality];
+    : activity.municipality
+      ? [activity.municipality]
+      : [];
+}
+export function territoryLabel(a: ActivityInput) {
+  return activityMunicipalities(a).join(", ") || a.councilScope || "";
+}
+export function councilTitle(
+  scope: CouncilScope,
+  municipalities: readonly string[],
+) {
+  if (scope === "Departamental") return COUNCIL + " departamental";
+  if (!municipalities.length) return COUNCIL;
+  if (scope === "Cordillera")
+    return COUNCIL + " Cordillera - " + municipalities[0];
+  return COUNCIL + " " + new Intl.ListFormat("es-CO").format(municipalities);
 }
 export function activityMetrics(
   activities: readonly Activity[],
@@ -176,12 +207,21 @@ export function activityMetrics(
       recordTypeOf(a) !== "Noticia" &&
       (!municipality || activityMunicipalities(a).includes(municipality)),
   );
+  // One regional session has a separate record for each municipality of the Cordillera.
+  const councils = records.filter((a) => a.recordType === COUNCIL);
+  const regional = councils.filter((a) => a.councilScope === "Cordillera");
+  const councilCount =
+    councils.length -
+    regional.length +
+    new Set(regional.map((a) => a.date)).size;
+  const withResults = records.filter((a) => recordTypeOf(a) !== COUNCIL);
   const local = municipality
-    ? records.filter((a) => activityMunicipalities(a).length === 1)
-    : records;
+    ? withResults.filter((a) => activityMunicipalities(a).length === 1)
+    : withResults;
   const knownPeople = local.filter((a) => a.people !== null);
   return {
-    activityCount: records.length,
+    councilCount,
+    activityCount: withResults.length + councilCount,
     municipalityCount: new Set(
       records
         .flatMap(activityMunicipalities)
@@ -189,21 +229,21 @@ export function activityMetrics(
     ).size,
     people: knownPeople.length
       ? knownPeople.reduce((n, a) => n + (a.people ?? 0), 0)
-      : records.length
+      : withResults.length
         ? null
         : 0,
     families: local.length
       ? local.reduce((n, a) => n + a.families, 0)
-      : records.length
+      : withResults.length
         ? null
         : 0,
     weapons: local.length
       ? local.reduce((n, a) => n + a.weaponsSeized + a.weaponsVoluntary, 0)
-      : records.length
+      : withResults.length
         ? null
         : 0,
     unknownPeopleCount: local.filter((a) => a.people === null).length,
-    sharedResultCount: municipality ? records.length - local.length : 0,
+    sharedResultCount: municipality ? withResults.length - local.length : 0,
   };
 }
 export function hasLocation(
@@ -227,7 +267,7 @@ export function assetComponent(
   const linked = activities.find(
     (activity) => activity.id === asset.activityId,
   );
-  if (linked) return linked.program;
+  if (linked) return linked.program || null;
   // The existing bulletin library belonged to Observatorio before components.
   return asset.kind === "publicacion" ? "Observatorio" : null;
 }
@@ -329,6 +369,20 @@ export function xPostUrl(value: unknown) {
     );
   return "https://x.com/" + X_ACCOUNT + "/status/" + match[2];
 }
+function validateMunicipalities(input: unknown): string[] {
+  if (
+    !Array.isArray(input) ||
+    !input.length ||
+    input.length > MUNICIPALITIES.length
+  )
+    throw new AppError("Selecciona de 1 a 64 municipios de Nariño.");
+  const members = [
+    ...new Set(input.map((m) => textField(m, "Municipio", 100))),
+  ];
+  if (members.some((m) => !MUNICIPALITIES.some((known) => known === m)))
+    throw new AppError("Selecciona municipios válidos de Nariño.");
+  return members;
+}
 export function validateActivity(value: unknown): ActivityInput {
   if (!value || typeof value !== "object")
     throw new AppError("La jornada no es válida.");
@@ -357,22 +411,53 @@ export function validateActivity(value: unknown): ActivityInput {
     new Date(date).toISOString().slice(0, 10) !== date
   )
     throw new AppError("Fecha no válida.");
-  let municipalities: string[] | undefined;
-  if (a.municipalities !== undefined) {
+  // Build council data only from controlled fields. Never persist free text from a report.
+  if (recordType === COUNCIL) {
+    const scope = a.councilScope ?? "Municipal";
     if (
-      !Array.isArray(a.municipalities) ||
-      !a.municipalities.length ||
-      a.municipalities.length > 64
+      scope !== "Municipal" &&
+      scope !== "Departamental" &&
+      scope !== "Cordillera"
     )
-      throw new AppError("Selecciona de 1 a 64 municipios de Nariño.");
-    municipalities = [
-      ...new Set(a.municipalities.map((m) => textField(m, "Municipio", 100))),
-    ];
-    if (
-      municipalities.some((m) => !MUNICIPALITIES.some((known) => known === m))
-    )
-      throw new AppError("Selecciona municipios válidos de Nariño.");
+      throw new AppError("Selecciona el alcance del consejo.");
+    let members: string[] = [];
+    if (scope !== "Departamental") {
+      const selected =
+        a.municipalities ?? (a.municipality ? [a.municipality] : []);
+      members = validateMunicipalities(selected);
+      if (
+        scope === "Cordillera" &&
+        (members.length !== 1 || !CORDILLERA.includes(members[0]))
+      )
+        throw new AppError(
+          "Selecciona un solo municipio de la Cordillera por consejo.",
+        );
+    }
+    return {
+      recordType,
+      councilScope: scope,
+      date,
+      title: councilTitle(scope, members),
+      municipality: members[0] ?? "",
+      municipalities: members,
+      program: "",
+      latitude: null,
+      longitude: null,
+      people: null,
+      families: 0,
+      weaponsSeized: 0,
+      weaponsVoluntary: 0,
+      objective: "",
+      summary: "",
+      pisccGoal: "",
+      budgetApproved: 0,
+      budgetExecuted: 0,
+    };
   }
+  const municipalities =
+    a.municipalities === undefined
+      ? undefined
+      : validateMunicipalities(a.municipalities);
   const municipality =
     municipalities?.[0] ?? textField(a.municipality, "Municipio");
   if (!MUNICIPALITIES.some((m) => m === municipality))

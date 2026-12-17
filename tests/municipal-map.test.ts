@@ -217,3 +217,59 @@ test("escala de recurrencia absoluta, incluidos cero y límites de cada interval
     "#DA1C24",
   ]);
 });
+
+test("La Cordillera conserva sus cinco registros y suma una sesión por fecha en el resumen", () => {
+  const create = (
+    scope: string,
+    municipalities: string[],
+    date = "2026-04-03",
+  ) =>
+    validateActivity({
+      recordType: "Consejo de seguridad",
+      councilScope: scope,
+      date,
+      municipalities,
+    }) as Activity;
+  const names = ["Taminango", "El Rosario", "Leiva", "Policarpa", "Cumbitara"];
+  const group = names.map((m) => create("Cordillera", [m]));
+  const departments = Array.from({ length: 28 }, (_, i) =>
+    create("Departamental", [], "2026-02-" + String(i + 1).padStart(2, "0")),
+  );
+  const all = [...departments, ...group];
+  assert.equal(all.length, 33);
+  const totals = activityMetrics(all);
+  assert.equal(totals.councilCount, 29);
+  assert.equal(totals.activityCount, 29);
+  assert.equal(totals.municipalityCount, 5);
+  assert.equal(totals.unknownPeopleCount, 0);
+  assert.equal(activityMetrics(all, "Leiva").councilCount, 1);
+  assert.equal(
+    activityMetrics([
+      ...all,
+      create("Municipal", ["Pasto"]),
+      create("Municipal", ["Tumaco"]),
+    ]).councilCount,
+    31,
+  );
+  assert.equal(
+    activityMetrics([...group, create("Cordillera", ["Leiva"], "2026-05-01")])
+      .councilCount,
+    2,
+  );
+  assert.deepEqual(activityMunicipalities(departments[0]), []);
+  const summaries = summarizeMunicipalities(all).filter(
+    (s) => s.records.length > 0,
+  );
+  assert.equal(summaries.length, 5);
+  for (const s of summaries) {
+    assert.equal(s.records.length, 1);
+    assert.equal(
+      s.records[0].title,
+      "Consejo de seguridad Cordillera - " + s.name,
+    );
+    assert.equal(s.components[0].count, 1);
+  }
+  assert.throws(() => create("Cordillera", ["Pasto"]));
+  assert.throws(() => create("Cordillera", names));
+  assert.throws(() => create("Municipal", []));
+});

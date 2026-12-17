@@ -5,6 +5,7 @@ import {
   RECORD_TYPES,
   MUNICIPALITIES,
   activityMunicipalities,
+  COUNCIL,
   normalize,
   parseBulletin,
   validateActivity,
@@ -166,8 +167,9 @@ export async function parsePins(input: string) {
           recordType:
             RECORD_TYPES.find(
               (type) =>
+                type !== COUNCIL &&
                 clean(type) ===
-                clean(fields["tipo de registro"] || fields.tipo || ""),
+                  clean(fields["tipo de registro"] || fields.tipo || ""),
             ) ??
             ((/^mesas? de trabajo\b/i.test(clean(activity))
               ? "Mesa de trabajo"
@@ -198,6 +200,10 @@ export type PinRow = Awaited<ReturnType<typeof parsePins>>[number];
 
 export function validatePin(input: unknown) {
   const activity = validateActivity(input);
+  if (activity.recordType === COUNCIL)
+    throw new AppError(
+      "Registra el consejo por fecha y territorio, sin adjuntar un PIN.",
+    );
   const { pinHash, pinNumber } = input as ActivityInput;
   if (
     typeof pinHash !== "string" ||
@@ -223,7 +229,9 @@ export function duplicateChecker(existing: ActivityInput[]) {
   function add(row: ActivityInput) {
     const key = JSON.stringify([
       row.date,
-      clean(row.title),
+      row.recordType === COUNCIL
+        ? [COUNCIL, row.councilScope]
+        : clean(row.title),
       activityMunicipalities(row).sort(),
     ]);
     const duplicate = keys.has(key) || !!(row.pinHash && keys.has(row.pinHash));

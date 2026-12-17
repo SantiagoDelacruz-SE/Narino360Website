@@ -4443,3 +4443,19 @@ td small {
 .detail-stats:empty {
   display: none;
 }
+
+.type-consejo-de-seguridad {
+  color: #502777;
+  background: #f0e7fb;
+}
+.council-switch {
+  padding: 0 20px 14px;
+}
+@media screen and (min-width: 1201px) {
+  .kpi-grid:has(.kpi-card:nth-child(7)) {
+    grid-template-columns: repeat(7,minmax(0,1fr));
+  }
+  .kpi-grid:has(.kpi-card:nth-child(7)) .kpi-card > p {
+    white-space: normal;
+  }
+}

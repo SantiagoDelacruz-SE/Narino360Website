@@ -3,12 +3,15 @@ import { useId, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import {
   COMPONENTS,
+  COUNCIL,
   recordTypeOf,
   activityMunicipalities,
   type Activity,
 } from "@/lib/domain";
 import {
   COMPONENT_COLORS,
+  COUNCIL_COLOR,
+  COUNCIL_MAP_LABEL,
   RECURRENCE_SCALE,
   summarizeMunicipalities,
 } from "@/lib/municipal-map";
@@ -43,7 +46,7 @@ export default function MunicipalMapPanel({
   const active = summaries.filter((s) => s.records.length > 0);
   const located = new Set(summaries.flatMap((s) => s.records.map((a) => a.id)));
   const territorialRecords = activities.filter(
-    (a) => recordTypeOf(a) !== "Noticia",
+    (a) => recordTypeOf(a) !== "Noticia" && a.councilScope !== "Departamental",
   );
   const unassigned = territorialRecords.filter(
     (a) => !located.has(a.id),
@@ -140,6 +143,13 @@ export default function MunicipalMapPanel({
                     {component}
                   </span>
                 ))}
+            {!heat &&
+              territorialRecords.some((a) => a.recordType === COUNCIL) && (
+                <span>
+                  <i style={{ background: COUNCIL_COLOR }} />
+                  {COUNCIL_MAP_LABEL}
+                </span>
+              )}
             {!heat && (
               <span className="coverage-key">
                 <i style={{ background: "#b5ddb9" }} />
@@ -212,8 +222,15 @@ export default function MunicipalMapPanel({
                 onClick={() => onOpen(a)}
               >
                 <span className="map-record-type">
-                  <i style={{ background: COMPONENT_COLORS[a.program] }} />
-                  {recordTypeOf(a)} · {a.program}
+                  <i
+                    style={{
+                      background: a.program
+                        ? COMPONENT_COLORS[a.program]
+                        : COUNCIL_COLOR,
+                    }}
+                  />
+                  {recordTypeOf(a)}
+                  {a.program && " · " + a.program}
                 </span>
                 <strong>{a.title}</strong>
                 <span>
@@ -233,12 +250,13 @@ export default function MunicipalMapPanel({
       </div>
       <p className="map-point-note">
         {heat
-          ? "Cada actividad, operativo, feria o mesa de trabajo cuenta como una acción. El calor se difumina desde la referencia municipal según la recurrencia filtrada. Selecciona el municipio para ver el total exacto. No mide beneficiarios."
+          ? "Cada registro municipal cuenta como una acción. El calor se difumina desde la referencia municipal según la recurrencia filtrada. Selecciona el municipio para ver el total exacto. No mide beneficiarios."
           : "El número indica el total de acciones del municipio; el anillo muestra sus componentes. Selecciona un municipio para consultar cada registro."}{" "}
         Las ubicaciones son referencias municipales, no sitios exactos de
         ejecución. Las noticias se consultan en Componentes. Una actividad
         compartida aparece en cada municipio seleccionado, pero se cuenta una
-        sola vez en el total de acciones.
+        sola vez en el total de acciones. Los consejos departamentales quedan
+        fuera del mapa.
       </p>
       {unassigned > 0 && (
         <p className="map-point-note" role="status">

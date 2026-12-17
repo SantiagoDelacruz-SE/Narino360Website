@@ -2875,3 +2875,66 @@ test("Noticias de X requieren revisión y ocultan contadores vacíos", async ({
   await expect(dialog.getByRole("alert")).toContainText("ya está registrada");
   expect(await read()).toHaveLength(before.length + 1);
 });
+
+test("Consejos de seguridad por municipio y por sesión en la vista general", async ({
+  page,
+}) => {
+  await page.goto("/acceso");
+  await page.getByLabel("Usuario", { exact: true }).fill("admin-prueba");
+  await page
+    .getByLabel("Contraseña", { exact: true })
+    .fill("Clave-Solo-Pruebas-2026");
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true });
+  await button("Ingresar al observatorio").click();
+  await button("Jornadas y actividades").click();
+  const dialog = page.getByRole("dialog");
+  for (const place of ["", "Taminango", "Leiva", "Pasto"]) {
+    await button("Nueva jornada").click();
+    await dialog
+      .getByLabel("Tipo de registro")
+      .selectOption("Consejo de seguridad");
+    await expect(dialog.getByLabel("Componente", { exact: true })).toHaveCount(
+      0,
+    );
+    await expect(dialog.getByRole("textbox", { name: "Objetivo" })).toHaveCount(
+      0,
+    );
+    await dialog.getByLabel("Fecha", { exact: true }).fill("2026-04-03");
+    if (place === "Pasto") {
+      await dialog
+        .getByRole("checkbox", { name: "Pasto", exact: true })
+        .check();
+    } else if (place) {
+      await dialog.getByLabel("Alcance del consejo").selectOption("Cordillera");
+      await dialog.getByLabel("Municipio de la Cordillera").selectOption(place);
+    } else
+      await dialog
+        .getByLabel("Alcance del consejo")
+        .selectOption("Departamental");
+    await button("Registrar consejo de seguridad").click();
+    await expect(dialog).toHaveCount(0);
+  }
+  await button("Consejos de seguridad").click();
+  await expect(page.locator("tbody tr")).toHaveCount(4);
+  await expect(button("Consejo de seguridad Cordillera - Leiva")).toBeVisible();
+  await button("Consejo de seguridad departamental").click();
+  await expect(dialog).not.toContainText("Objetivo");
+  await button("Cerrar").click();
+  await button("Vista general").click();
+  await page
+    .getByLabel("Filtrar tipo de registro")
+    .selectOption("Consejo de seguridad");
+  await expect(
+    page
+      .locator(".kpi-card")
+      .filter({ hasText: "Consejos de seguridad" })
+      .locator(".kpi-value"),
+  ).toHaveText("3");
+  await expect(page.locator(".map-record-count")).toContainText(
+    "3 acciones · 3 de 64 municipios",
+  );
+  await expect(page.locator(".map-record-list")).not.toContainText(
+    "departamental",
+  );
+});

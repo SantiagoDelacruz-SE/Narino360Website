@@ -4,6 +4,7 @@ import {
   COMPONENTS,
   MUNICIPALITIES,
   RECORD_TYPES,
+  COUNCIL,
   type Activity,
   type ActivityInput,
   type Component,
@@ -292,7 +293,7 @@ export default function PinImport({
                       update({ recordType: e.target.value as RecordType })
                     }
                   >
-                    {RECORD_TYPES.map((t) => (
+                    {RECORD_TYPES.filter((t) => t !== COUNCIL).map((t) => (
                       <option key={t}>{t}</option>
                     ))}
                   </select>
