@@ -47,11 +47,9 @@ import {
   territoryLabel,
   recordTypeOf,
   activityMunicipalities,
-  activityMetrics,
   assetComponent,
   type Component,
   type RecordType,
-  REFERENCES,
   INSTITUTIONAL_TOTALS,
   normalize,
   canEditContent,
@@ -72,6 +70,7 @@ import Presentation from "./presentation";
 import XNewsForm from "./x-news-form";
 import ComponentsHub from "./components-hub";
 import Fonset from "./fonset";
+import { overviewMetrics, type ImpactReport } from "@/lib/impact-domain";
 import ImpactOverview from "./impact-overview";
 import PdfPreview from "./pdf-preview";
 import MapPanel from "./municipal-map-panel";
@@ -119,18 +118,16 @@ export default function Observatory({
   initialActivities,
   initialAssets,
   initialSections,
-  initialImpactComponents,
+  initialImpactReports,
 }: {
   user: Identity;
   initialActivities: Activity[];
   initialAssets: Asset[];
   initialSections: string[];
-  initialImpactComponents: Component[];
+  initialImpactReports: ImpactReport[];
 }) {
   const router = useRouter();
-  const [impactComponents, setImpactComponents] = useState(
-    initialImpactComponents,
-  );
+  const [impactReports, setImpactReports] = useState(initialImpactReports);
   const [activities, setActivities] = useState(initialActivities),
     [sections, setSections] = useState(initialSections),
     [assets, setAssets] = useState(initialAssets),
@@ -224,15 +221,16 @@ export default function Observatory({
     () => filtered.filter((a) => recordTypeOf(a) !== "Noticia"),
     [filtered],
   );
+  const visibleReports = useMemo(
+    () => impactReports.filter((r) => !program || r.component === program),
+    [impactReports, program],
+  );
+  const limited = Boolean(since || until || recordType || search);
   const totals = useMemo(
-    () => activityMetrics(territorial, municipality),
-    [territorial, municipality],
+    () => overviewMetrics(territorial, visibleReports, municipality, limited),
+    [territorial, visibleReports, municipality, limited],
   );
   const covered = totals.municipalityCount;
-  const councils = territorial.filter((a) => a.recordType === COUNCIL);
-  const departmental = councils.filter(
-    (a) => a.councilScope === "Departamental",
-  ).length;
   const resultValue = (value: number | null) =>
     value === null && totals.sharedResultCount
       ? "Sin desglose municipal"
@@ -712,7 +710,9 @@ export default function Observatory({
                   PAZ + SEGURIDAD + CONVIVENCIA
                 </div>
               </section>
-              {territorial.length > 0 && (
+              {(territorial.length > 0 ||
+                covered > 0 ||
+                totals.bankPeople > 0) && (
                 <>
                   <div className="section-heading compact">
                     <div>
@@ -722,7 +722,6 @@ export default function Observatory({
                         registrados
                       </p>
                     </div>
-                    <span className="subtle-tag">CORTE DE LA CONSULTA</span>
                   </div>
                   <div className="kpi-grid">
                     <Kpi
@@ -753,17 +752,6 @@ export default function Observatory({
                       icon={ShieldCheck}
                       label="Consejos de seguridad"
                       value={number(totals.councilCount)}
-                      note={
-                        totals.councilCount < councils.length
-                          ? "La Cordillera cuenta una vez por fecha"
-                          : departmental
-                            ? departmental +
-                              (departmental === 1
-                                ? " departamental"
-                                : " departamentales") +
-                              " fuera del mapa"
-                            : "Con alcance municipal"
-                      }
                       color="blue"
                     />
                     <Kpi
@@ -771,7 +759,6 @@ export default function Observatory({
                       label="Municipios con registros"
                       value={number(covered)}
                       suffix="/ 64"
-                      note="Referencia de intervención: 39"
                       color="blue"
                     />
                     <Kpi
@@ -779,13 +766,9 @@ export default function Observatory({
                       label="Personas beneficiadas"
                       value={resultValue(totals.people)}
                       note={
-                        "Cifras por jornada · " +
-                        (totals.unknownPeopleCount
-                          ? totals.unknownPeopleCount + " sin desagregar · "
-                          : "") +
-                        "Meta: " +
-                        number(REFERENCES.people) +
-                        sharedNote
+                        totals.bankPeople
+                          ? "Jornadas y Banco de alimentos"
+                          : "Cifras por jornada" + sharedNote
                       }
                       color="amber"
                     />
@@ -802,7 +785,7 @@ export default function Observatory({
                       icon={ShieldCheck}
                       label="Armas registradas"
                       value={resultValue(totals.weapons)}
-                      note={"Incautadas + entregadas · Ref. 194" + sharedNote}
+                      note={"Incautadas + entregadas" + sharedNote}
                       color="rose"
                     />
                   </div>
@@ -817,14 +800,14 @@ export default function Observatory({
                     icon={Building2}
                     label="Familias beneficiadas"
                     value={number(INSTITUTIONAL_TOTALS.families)}
-                    note="Total institucional"
+                    note="Banco de alimentos"
                     color="purple"
                   />
                   <Kpi
                     icon={GraduationCap}
                     label="Instituciones educativas"
                     value={number(INSTITUTIONAL_TOTALS.schools)}
-                    note="Total institucional"
+                    note="Juega, Crece, Aprende Seguro"
                     color="blue"
                   />
                   <Kpi
@@ -833,16 +816,15 @@ export default function Observatory({
                     value={
                       "$" + number(INSTITUTIONAL_TOTALS.securityInvestment)
                     }
-                    note="Total institucional en pesos colombianos"
+                    note="FONSET"
                     color="green"
                   />
                 </section>
               )}
               <ImpactOverview
-                component={program}
-                limited={Boolean(
-                  municipality || since || until || recordType || search,
-                )}
+                reports={visibleReports}
+                overlap={totals.overlap}
+                limited={Boolean(municipality || limited)}
                 onExplore={(name) => selectComponent(name, true)}
               />
               <div className="territory-grid">
@@ -882,7 +864,7 @@ export default function Observatory({
                       <div className="coverage-summary">
                         <span>
                           <i className="legend-dot" />
-                          Con intervenciones
+                          Con registros
                         </span>
                         <strong>{covered}</strong>
                       </div>
@@ -897,10 +879,21 @@ export default function Observatory({
                       <strong>{64 - covered}</strong>
                     </div>
                   )}
-                  <p className="coverage-note">
-                    La referencia institucional de 39 municipios se compara con
-                    los registros cargados; no acredita ejecución.
-                  </p>
+                  {totals.reportOnly.length > 0 && (
+                    <p className="coverage-note">
+                      {covered - totals.reportOnly.length > 0 && (
+                        <>
+                          El mapa muestra {covered - totals.reportOnly.length}{" "}
+                          municipios con jornadas.{" "}
+                        </>
+                      )}
+                      {totals.reportOnly.length === 1
+                        ? "Solo consta en el informe del Banco de Alimentos"
+                        : "Solo constan en el informe del Banco de Alimentos"}{" "}
+                      · {new Intl.ListFormat("es-CO").format(totals.reportOnly)}
+                      .
+                    </p>
+                  )}
                   <button
                     className="text-link"
                     onClick={() => {
@@ -1243,8 +1236,10 @@ export default function Observatory({
               assets={assets}
               canEdit={canEdit}
               isAdmin={user.role === "Administrador"}
-              impactComponents={impactComponents}
-              onImpactComponents={setImpactComponents}
+              impactComponents={[
+                ...new Set(impactReports.map((r) => r.component)),
+              ]}
+              onImpactReports={setImpactReports}
               onXNews={(component) => setModal({ type: "x-news", component })}
               initialImpacts={tab === "componentes" && showImpacts}
               onCreate={(type, name) =>
@@ -1461,7 +1456,7 @@ function Kpi({
   icon: IconType;
   label: string;
   value: string;
-  note: string;
+  note?: string;
   color: string;
   suffix?: string;
 }) {
@@ -1480,7 +1475,7 @@ function Kpi({
         {value}
         <small>{suffix}</small>
       </strong>
-      <div className="kpi-note">{note}</div>
+      {note && <div className="kpi-note">{note}</div>}
     </article>
   );
 }

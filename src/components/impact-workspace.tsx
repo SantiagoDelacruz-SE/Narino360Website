@@ -31,7 +31,7 @@ export default function ImpactWorkspace({
   onPreview,
   onOpen,
   onRefresh,
-  onImpactComponents,
+  onImpactReports,
 }: {
   component: Component;
   activities: Activity[];
@@ -41,7 +41,7 @@ export default function ImpactWorkspace({
   onPreview: (asset: Asset) => void;
   onOpen: (activity: Activity) => void;
   onRefresh: () => Promise<void>;
-  onImpactComponents: (components: Component[]) => void;
+  onImpactReports: (reports: ImpactReport[]) => void;
 }) {
   const [reports, setReports] = useState<ImpactReport[]>([]),
     [deliveries, setDeliveries] = useState<Delivery[] | null>(null),
@@ -59,9 +59,7 @@ export default function ImpactWorkspace({
       signal: controller.signal,
     })
       .then((r) => {
-        onImpactComponents([
-          ...new Set(r.reports.map((report) => report.component)),
-        ]);
+        onImpactReports(r.reports);
         setReports(r.reports.filter((v) => v.component === component));
         setLoading(false);
       })
@@ -72,7 +70,7 @@ export default function ImpactWorkspace({
         }
       });
     return () => controller.abort();
-  }, [component, revision, onImpactComponents]);
+  }, [component, revision, onImpactReports]);
   useEffect(() => {
     if (selectedId === null) return;
     const controller = new AbortController();
@@ -332,10 +330,32 @@ export default function ImpactWorkspace({
               . {report.periodNotes}
             </p>
             <p>
-              Este total no se suma a los beneficiarios de jornadas ni a otros
-              informes. No acredita personas únicas y no se distribuye por
-              entrega, municipio o mes.
+              {report.overview
+                ? "Incluido en Vista general. Las jornadas conciliadas se cuentan una sola vez."
+                : "Este informe se presenta por separado."}{" "}
+              Las cifras son acumuladas y no se distribuyen por entrega,
+              municipio o mes.
             </p>
+            {report.overview && (
+              <details>
+                <summary>Cobertura y jornadas conciliadas</summary>
+                <p>
+                  Municipios documentados (
+                  {report.overview.municipalities.length}) ·{" "}
+                  {report.overview.municipalities.join(", ")}
+                </p>
+                {activities
+                  .filter((a) =>
+                    report.overview!.includedActivityIds.includes(a.id),
+                  )
+                  .map((a) => (
+                    <p key={a.id}>
+                      Jornada {a.id} · {a.title} · {number(a.people)} personas
+                      ya incluidas
+                    </p>
+                  ))}
+              </details>
+            )}
             {!support && (
               <p>
                 PDF aún no vinculado. Puedes adjuntarlo desde Editar informe.
@@ -598,6 +618,7 @@ export default function ImpactWorkspace({
             />
           ) : form.kind !== "delivery" ? (
             <ReportForm
+              activities={activities}
               component={component}
               report={form.kind === "report" ? form.report : undefined}
               bundle={form.kind === "import" ? form.bundle : undefined}

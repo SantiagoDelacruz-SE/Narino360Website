@@ -282,12 +282,6 @@ export const INSTITUTIONAL_TOTALS = {
   schools: 15,
   securityInvestment: 7_072_321_869,
 } as const;
-export const REFERENCES = {
-  municipalities: 64,
-  coverage: 39,
-  people: 31325,
-  weapons: 194,
-};
 export const normalize = (s: string) =>
   s
     .normalize("NFD")

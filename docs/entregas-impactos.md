@@ -31,12 +31,20 @@ Las líneas de un informe no crean componentes nuevos ni duplican jornadas.
 
 - Las actas son referencias de entregas; no equivalen automáticamente a eventos.
   Un acta puede agrupar varias fechas o destinos.
-- El impacto del informe es la suma de sus líneas, no una distribución entre las
-  entregas. No se suma automáticamente a los beneficiarios por jornada ni a otros
-  informes que podrían cubrir la misma población.
-- El tablero identifica cada fuente y presenta su consolidado aparte. Si se filtra
-  por municipio, fechas, tipo de registro o búsqueda, se indica que no hay desglose
-  para esos filtros, sin atribuirles el total completo o una parte inventada.
+- El impacto del informe es la suma de sus líneas. Para integrar un informe del
+  Banco de Alimentos, selecciona **Editar informe → Incluir el informe en Vista
+  general**. Verifica que no solape otros informes incluidos. Marca los municipios
+  respaldados por el documento y las jornadas cuyo total de personas ya está
+  incluido. Las jornadas pueden pertenecer a otros componentes.
+- Personas beneficiadas combina los informes conciliados con las jornadas de la
+  consulta y resta una vez las personas de cada jornada marcada que esté en esa
+  misma selección. Las fuentes originales se conservan. Son cifras acumuladas y
+  pueden incluir participantes recurrentes. Los filtros de fechas, tipo, búsqueda
+  o municipio excluyen el consolidado de personas por falta de desglose.
+- La cobertura usa la unión de municipios registrados y documentados, también
+  al consultar un municipio o componente. Al limitar por fechas, tipo o búsqueda
+  solo se usa la información de jornadas. Los municipios documentados sin jornada
+  se indican en el panel de cobertura, sin crear eventos ni alterar la recurrencia.
 - Las jornadas aceptan `people: null`: la interfaz muestra **Sin desagregar**, sin
   equipararlo a cero. El cero sigue significando una cifra registrada de cero.
   Los registros históricos no se reinterpretan ni se reescriben.

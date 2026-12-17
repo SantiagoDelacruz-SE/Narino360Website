@@ -2998,3 +2998,93 @@ test("Totales institucionales y consejos sin fecha en la consulta general", asyn
   await page.getByLabel("Fecha inicial").fill("2026-01-01");
   await expect(record).toHaveCount(0);
 });
+
+test("Vista general concilia jornadas e informe sin crear acciones en el mapa", async ({
+  page,
+}) => {
+  await page.goto("/acceso");
+  await page.getByLabel("Usuario", { exact: true }).fill("admin-prueba");
+  await page
+    .getByLabel("Contraseña", { exact: true })
+    .fill("Clave-Solo-Pruebas-2026");
+  await page.getByRole("button", { name: "Ingresar al observatorio" }).click();
+  const kpi = (name: string) =>
+    page.locator(".kpi-card").filter({ hasText: name }).locator(".kpi-value");
+  await expect(page.locator(".reported-kpis .kpi-note")).toHaveText([
+    "Banco de alimentos",
+    "Juega, Crece, Aprende Seguro",
+    "FONSET",
+  ]);
+  const headers = { Origin: new URL(page.url()).origin };
+  const title = "Sesión sintética ya incluida";
+  expect(
+    (
+      await page.request.post("/api/jornadas", {
+        headers,
+        data: {
+          date: "2026-01-10",
+          title,
+          objective: "Prueba de suma",
+          summary: "Prueba del indicador",
+          municipality: "Pasto",
+          program: "Cultivos para la Paz",
+          people: 210,
+          families: 0,
+          weaponsVoluntary: 0,
+          weaponsSeized: 0,
+        },
+      })
+    ).status(),
+  ).toBe(201);
+  await page.reload();
+  await expect(kpi("Personas beneficiadas")).toBeVisible();
+  const count = async (name: string) =>
+    Number(
+      (await kpi(name).textContent())!.split("/")[0].replaceAll(".", "").trim(),
+    );
+  const base = await count("Personas beneficiadas");
+  const coverage = await count("Municipios con registros");
+  const { activities } = await (await page.request.get("/api/jornadas")).json();
+  const missing = [
+    "Aldana",
+    "Ancuya",
+    "Providencia",
+    "San Pablo",
+    "Funes",
+    "Gualmatán",
+  ].find(
+    (name) =>
+      !activities.some(
+        (a: { municipalities?: string[]; municipality: string }) =>
+          (a.municipalities ?? [a.municipality]).includes(name),
+      ),
+  )!;
+  expect(missing).toBeTruthy();
+  const id = activities.find((a: { title: string }) => a.title === title).id;
+  const report = {
+    ...impactFixture("informe-conciliado").report,
+    overview: { municipalities: ["Pasto", missing], includedActivityIds: [id] },
+  };
+  expect(
+    (
+      await page.request.post("/api/impactos", { headers, data: report })
+    ).status(),
+  ).toBe(201);
+  await page.reload();
+  await expect(kpi("Personas beneficiadas")).toBeVisible();
+  expect(await count("Personas beneficiadas")).toBe(base + 1000 - 210);
+  expect(await count("Municipios con registros")).toBe(coverage + 1);
+  await expect(page.locator(".coverage-note")).toContainText(missing);
+  await expect(page.locator(".map-record-count")).toContainText(
+    coverage + " de 64 municipios",
+  );
+  await expect(page.locator(".kpi-grid")).not.toContainText(
+    /Referencia de intervención|sin desagregar|Meta:|Ref\. 194|La Cordillera cuenta/i,
+  );
+  await page
+    .getByRole("combobox", { name: "Municipio", exact: true })
+    .selectOption(missing);
+  expect(await count("Municipios con registros")).toBe(1);
+  await expect(kpi("Personas beneficiadas")).toHaveCount(0);
+  await expect(page.locator(".map-record")).toHaveCount(0);
+});

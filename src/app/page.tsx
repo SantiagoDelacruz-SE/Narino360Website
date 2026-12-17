@@ -13,9 +13,7 @@ export default async function Home() {
   return (
     <Observatory
       user={user}
-      initialImpactComponents={[
-        ...new Set(listImpactReports().map((r) => r.component)),
-      ]}
+      initialImpactReports={listImpactReports()}
       initialActivities={listActivities()}
       initialAssets={catalog.assets}
       initialSections={catalog.sections}

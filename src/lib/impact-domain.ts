@@ -1,5 +1,8 @@
 import {
   AppError,
+  type Activity,
+  activityMunicipalities,
+  activityMetrics,
   COMPONENTS,
   currentComponent,
   MUNICIPALITIES,
@@ -32,6 +35,8 @@ export type ImpactReportInput = {
   periodNotes: string;
   audience: (typeof IMPACT_AUDIENCES)[number];
   lines: ImpactLine[];
+  // Only reconciled Banco de Alimentos reports participate in the dashboard.
+  overview?: { municipalities: string[]; includedActivityIds: number[] };
 };
 export type ImpactReport = ImpactReportInput & {
   id: number;
@@ -100,6 +105,91 @@ export function validDate(value: unknown): string {
 }
 export function reportTotal(report: Pick<ImpactReportInput, "lines">) {
   return report.lines.reduce((n, line) => n + line.people, 0);
+}
+// The caller has already filtered the activities and reports by component.
+// Report totals have no municipal, date, record type or search breakdown.
+export function overviewMetrics(
+  activities: readonly Activity[],
+  reports: readonly ImpactReportInput[],
+  municipality: string,
+  limited: boolean,
+) {
+  const totals = activityMetrics(activities, municipality);
+  const applicable = limited
+    ? []
+    : reports.filter((r) => r.component === "Banco de Alimentos" && r.overview);
+  const recorded = new Set(
+    activities
+      .filter((a) => a.recordType !== "Noticia")
+      .flatMap(activityMunicipalities),
+  );
+  const documented = new Set(
+    applicable.flatMap((r) => r.overview!.municipalities),
+  );
+  const reportOnly = [...documented].filter(
+    (m) => (!municipality || municipality === m) && !recorded.has(m),
+  );
+  const included = new Set<number>();
+  let bankPeople = 0,
+    overlap = 0;
+  if (!municipality) {
+    for (const report of applicable) {
+      const total = reportTotal(report);
+      const ids = new Set(report.overview!.includedActivityIds);
+      let shared = 0;
+      for (const row of activities) {
+        if (
+          !ids.has(row.id) ||
+          included.has(row.id) ||
+          row.recordType === "Noticia"
+        )
+          continue;
+        included.add(row.id);
+        shared += row.people ?? 0;
+      }
+      bankPeople += total;
+      overlap += Math.min(shared, total);
+    }
+  }
+  return {
+    ...totals,
+    reportOnly,
+    bankPeople,
+    overlap,
+    people: bankPeople
+      ? (totals.people ?? 0) + bankPeople - overlap
+      : totals.people,
+    municipalityCount: totals.municipalityCount + reportOnly.length,
+  };
+}
+
+function validateOverview(value: unknown, component: Component) {
+  const data = object(value);
+  if (
+    component !== "Banco de Alimentos" ||
+    !Array.isArray(data.municipalities) ||
+    data.municipalities.length > MUNICIPALITIES.length ||
+    !Array.isArray(data.includedActivityIds) ||
+    data.includedActivityIds.length > 500
+  )
+    throw new AppError(
+      "Revisa la cobertura del informe del Banco de Alimentos.",
+    );
+  const municipalities = [
+    ...new Set(data.municipalities.map((m) => textField(m, "Municipio", 100))),
+  ];
+  if (municipalities.some((m) => !MUNICIPALITIES.some((name) => name === m)))
+    throw new AppError("Selecciona municipios válidos de Nariño.");
+  return {
+    municipalities,
+    includedActivityIds: [
+      ...new Set(
+        data.includedActivityIds.map((id) =>
+          positiveId(id, "Jornada incluida"),
+        ),
+      ),
+    ],
+  };
 }
 export function normalizeAct(value: unknown) {
   const text = textField(
@@ -173,6 +263,9 @@ export function validateImpactReport(value: unknown): ImpactReportInput {
     periodNotes: textField(a.periodNotes ?? "", "Notas del período", 4000, 0),
     audience: a.audience as ImpactReportInput["audience"],
     lines,
+    ...(a.overview == null
+      ? {}
+      : { overview: validateOverview(a.overview, component) }),
   };
 }
 export function validateDelivery(value: unknown): DeliveryInput {
@@ -260,6 +353,10 @@ export function validateImpactImport(value: unknown): ImpactImport {
   )
     throw new AppError("Formato de informe no válido; máximo 500 entregas.");
   const report = validateImpactReport(a.report);
+  if (report.overview)
+    throw new AppError(
+      "Concilia el informe en Vista general después de importarlo.",
+    );
   const deliveries = a.deliveries.map((v) => {
     const d = validateDelivery({ ...object(v), reportId: 1 });
     if (!report.lines.some((l) => l.id === d.lineId))

@@ -81,8 +81,8 @@ anteriores y nuevos.
   resultados compartidos no se distribuyen al aplicar un filtro municipal.
 - Entregas e impactos consolidados: informes con líneas, período pendiente o
   confirmado y PDF privado; actas con varios destinos, productos y vínculos a
-  jornadas existentes. Los totales de informes se muestran aparte, sin repartir
-  personas ni duplicar eventos. Las jornadas permiten dejar personas en blanco
+  jornadas existentes. La vista general integra los informes conciliados del
+  Banco de Alimentos sin crear jornadas ni repartir personas entre municipios. Las jornadas permiten dejar personas en blanco
   como «Sin desagregar». Consulta [la guía de registro](docs/entregas-impactos.md).
 - FONSET registra proyectos con nombre, objetivo, costo en pesos colombianos y
   estado libre. Incluye búsqueda, filtro por estado, detalle y exportación CSV.
@@ -279,9 +279,8 @@ Son totales reportados, sin desglose territorial. Con filtros solo se cuentan la
 familias informadas en las jornadas seleccionadas. Los totales institucionales no
 se suman a las jornadas, las entregas ni los proyectos FONSET.
 
-Las referencias aportadas de 39 municipios, 31.325 personas y 194
-armas se muestran separadas de los resultados calculados. No se usan como datos
-operativos. Personas y familias son acumulados por jornada y pueden incluir
+La cobertura reúne municipios de jornadas y de informes conciliados sin repetirlos.
+Los mapas reflejan las jornadas con municipio registrado. Los acumulados pueden incluir
 participantes recurrentes. La validación geográfica usa un rango aproximado del
 entorno de Nariño; no certifica pertenencia a límites municipales.
 

@@ -24,12 +24,14 @@ import {
 import { api, number } from "./api";
 
 export function ReportForm({
+  activities,
   component,
   report,
   bundle,
   assets,
   onSaved,
 }: {
+  activities: Activity[];
   component: Component;
   report?: ImpactReport;
   bundle?: ImpactImport;
@@ -59,6 +61,7 @@ export function ReportForm({
   const [file, setFile] = useState<File | null>(null),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
+  const overview = draft.overview;
   const uploadId = useRef("");
   const pdfs = assets.filter((a) => a.filename.endsWith(".pdf"));
   async function submit(event: React.FormEvent) {
@@ -348,9 +351,103 @@ export function ReportForm({
       </button>
       <p className="form-help">
         Total del informe: {number(reportTotal(draft))} personas reportadas.
-        Este total se conserva separado de las cifras de jornadas y de otros
-        informes que podrían incluir la misma población.
+        Solo se incluye en el tablero si se confirma la conciliación.
       </p>
+      {component === "Banco de Alimentos" && !bundle && (
+        <>
+          <label className="x-confirm">
+            <input
+              type="checkbox"
+              checked={!!overview}
+              onChange={(e) =>
+                setDraft({
+                  ...draft,
+                  overview: e.target.checked
+                    ? { municipalities: [], includedActivityIds: [] }
+                    : undefined,
+                })
+              }
+            />
+            Incluir el informe en Vista general
+          </label>
+          {overview && (
+            <>
+              <p className="form-help">
+                Verifica que el informe no repita otro consolidado. Selecciona
+                los municipios documentados y las jornadas cuyas personas ya
+                están incluidas. La cobertura del informe no crea acciones en el
+                mapa.
+              </p>
+              <fieldset className="activity-municipalities">
+                <legend>
+                  Municipios documentados ({overview.municipalities.length})
+                </legend>
+                <div>
+                  {MUNICIPALITIES.map((m) => (
+                    <label key={m}>
+                      <input
+                        type="checkbox"
+                        checked={overview.municipalities.includes(m)}
+                        onChange={(e) =>
+                          setDraft({
+                            ...draft,
+                            overview: {
+                              ...overview,
+                              municipalities: e.target.checked
+                                ? [...overview.municipalities, m]
+                                : overview.municipalities.filter(
+                                    (n) => n !== m,
+                                  ),
+                            },
+                          })
+                        }
+                      />
+                      {m}
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+              <fieldset className="delivery-activities">
+                <legend>
+                  Jornadas ya incluidas ({overview.includedActivityIds.length})
+                </legend>
+                <div>
+                  {activities
+                    .filter(
+                      (a) =>
+                        a.people &&
+                        a.recordType !== "Noticia" &&
+                        a.recordType !== COUNCIL,
+                    )
+                    .map((a) => (
+                      <label key={a.id}>
+                        <input
+                          type="checkbox"
+                          checked={overview.includedActivityIds.includes(a.id)}
+                          onChange={(e) =>
+                            setDraft({
+                              ...draft,
+                              overview: {
+                                ...overview,
+                                includedActivityIds: e.target.checked
+                                  ? [...overview.includedActivityIds, a.id]
+                                  : overview.includedActivityIds.filter(
+                                      (id) => id !== a.id,
+                                    ),
+                              },
+                            })
+                          }
+                        />{" "}
+                        {a.id} · {a.title} · {number(a.people)} personas
+                      </label>
+                    ))}
+                </div>
+              </fieldset>
+            </>
+          )}
+        </>
+      )}
+
       {error && (
         <p className="form-error" role="alert">
           {error}

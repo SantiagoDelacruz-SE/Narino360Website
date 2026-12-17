@@ -185,3 +185,55 @@ test("Las entregas se pueden registrar e importar sin referencia ni archivo de a
     "",
   );
 });
+
+test("La cobertura documental agrega solo municipios nuevos y se descuenta cada jornada una vez", async () => {
+  const { overviewMetrics } = await import("../src/lib/impact-domain");
+  const { validateActivity } = await import("../src/lib/domain");
+  const make = (id: number, people: number) => ({
+    ...validateActivity({
+      municipality: "Pasto",
+      date: "2026-01-01",
+      program: "Cultivos para la Paz",
+      title: "Jornada",
+      summary: "Resumen",
+      objective: "Objetivo",
+      people,
+      families: 0,
+      weaponsVoluntary: 0,
+      weaponsSeized: 0,
+    }),
+    id,
+    author: "Prueba",
+    createdAt: "",
+    updatedAt: "",
+  });
+  const rows = [make(1, 300), make(2, 75)];
+  const original = impactFixture("muestra").report;
+  const report = validateImpactReport({
+    ...original,
+    overview: {
+      municipalities: ["Pasto", "El Tambo", "El Tambo", "La Llanada"],
+      includedActivityIds: [1, 1],
+    },
+  });
+  const totals = overviewMetrics(rows, [report], "", false);
+  assert.equal(totals.people, 1075);
+  assert.equal(totals.overlap, 300);
+  assert.equal(totals.municipalityCount, 3);
+  assert.deepEqual(totals.reportOnly, ["El Tambo", "La Llanada"]);
+  assert.equal(overviewMetrics(rows, [original], "", false).people, 375);
+  assert.equal(overviewMetrics(rows, [report], "Pasto", false).people, 375);
+  assert.equal(overviewMetrics(rows, [report], "", true).people, 375);
+  assert.equal(overviewMetrics(rows, [report], "", true).municipalityCount, 1);
+  assert.equal(overviewMetrics([], [report], "", false).people, 1000);
+  assert.equal(overviewMetrics([rows[1]], [report], "", false).people, 1075);
+  assert.throws(() =>
+    validateImpactReport({
+      ...report,
+      overview: { municipalities: ["Desconocido"], includedActivityIds: [] },
+    }),
+  );
+  assert.throws(() =>
+    validateImpactReport({ ...report, component: "Observatorio" }),
+  );
+});

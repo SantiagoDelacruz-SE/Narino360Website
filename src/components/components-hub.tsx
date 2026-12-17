@@ -24,6 +24,7 @@ import {
 } from "@/lib/domain";
 import Publications from "./publications";
 import { number } from "./api";
+import type { ImpactReport } from "@/lib/impact-domain";
 import ImpactWorkspace from "./impact-workspace";
 
 import MunicipalMapPanel from "./municipal-map-panel";
@@ -51,7 +52,7 @@ export default function ComponentsHub({
   isAdmin,
   initialImpacts,
   impactComponents,
-  onImpactComponents,
+  onImpactReports,
   onXNews,
   onCreate,
   onOpen,
@@ -68,7 +69,7 @@ export default function ComponentsHub({
   isAdmin: boolean;
   initialImpacts: boolean;
   impactComponents: Component[];
-  onImpactComponents: (components: Component[]) => void;
+  onImpactReports: (reports: ImpactReport[]) => void;
   onXNews: (component: Component) => void;
   onCreate: (type: RecordType, component: Component) => void;
   onOpen: (activity: Activity) => void;
@@ -303,7 +304,7 @@ export default function ComponentsHub({
           <MunicipalMapPanel activities={records} onOpen={onOpen} observatory />
         ) : section === "Entregas e impactos" || startingReport ? (
           <ImpactWorkspace
-            onImpactComponents={onImpactComponents}
+            onImpactReports={onImpactReports}
             component={component}
             activities={activities}
             assets={assets}

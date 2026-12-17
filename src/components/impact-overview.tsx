@@ -1,46 +1,18 @@
 "use client";
-import { useEffect, useState } from "react";
 import { reportTotal, type ImpactReport } from "@/lib/impact-domain";
 import type { Component } from "@/lib/domain";
-import { api, number } from "./api";
+import { number } from "./api";
 export default function ImpactOverview({
-  component,
+  reports: visible,
+  overlap,
   limited,
   onExplore,
 }: {
-  component: string;
+  reports: ImpactReport[];
+  overlap: number;
   limited: boolean;
   onExplore: (component: Component) => void;
 }) {
-  const [reports, setReports] = useState<ImpactReport[]>([]),
-    [error, setError] = useState(""),
-    [retry, setRetry] = useState(0);
-  useEffect(() => {
-    const controller = new AbortController();
-    api<{ reports: ImpactReport[] }>("/api/impactos", {
-      signal: controller.signal,
-    })
-      .then((r) => {
-        setReports(r.reports);
-        setError("");
-      })
-      .catch((e) => {
-        if (!controller.signal.aborted) setError((e as Error).message);
-      });
-    return () => controller.abort();
-  }, [retry]);
-  const visible = reports.filter(
-    (r) => !component || r.component === component,
-  );
-  if (error)
-    return (
-      <div className="notice" role="status">
-        No se pudieron consultar los informes consolidados.{" "}
-        <button className="text-link" onClick={() => setRetry(retry + 1)}>
-          Reintentar
-        </button>
-      </div>
-    );
   if (!visible.length) return null;
   return (
     <section
@@ -51,8 +23,11 @@ export default function ImpactOverview({
         <div>
           <h2>Impacto reportado en informes</h2>
           <p>
-            Se presenta por documento y separado de las cifras por jornada, sin
-            sumarlos entre sí.
+            {overlap > 0
+              ? "El total de personas beneficiadas descuenta " +
+                number(overlap) +
+                " personas ya incluidas en el Banco de Alimentos."
+              : "Cifras por documento. Los informes sin conciliar se presentan por separado."}
           </p>
         </div>
         <button

@@ -2,6 +2,7 @@ import { audit, db } from "./db";
 import { randomUUID } from "node:crypto";
 import { readAssets } from "./media";
 import { AppError, COUNCIL, recordTypeOf } from "./domain";
+import { reportTotal } from "./impact-domain";
 import type {
   Delivery,
   DeliveryInput,
@@ -79,6 +80,27 @@ export function listDeliveries(reportId: number): Delivery[] {
   }));
 }
 function checkSource(report: ImpactReportInput) {
+  if (report.overview) {
+    const find = db().prepare("SELECT payload FROM jornadas WHERE id=?");
+    let overlap = 0;
+    for (const id of report.overview.includedActivityIds) {
+      const row = find.get(id) as { payload: string } | undefined;
+      const activity = row && JSON.parse(row.payload);
+      if (
+        !activity ||
+        ["Noticia", COUNCIL].includes(recordTypeOf(activity)) ||
+        !activity.people
+      )
+        throw new AppError(
+          "Revisa las jornadas incluidas en el total del informe.",
+        );
+      overlap += activity.people;
+    }
+    if (overlap > reportTotal(report))
+      throw new AppError(
+        "Las personas ya incluidas superan el total del informe.",
+      );
+  }
   if (
     report.sourceAssetId &&
     !readAssets().some(
