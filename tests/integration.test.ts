@@ -2500,3 +2500,49 @@ test("Consejos independientes, sin texto libre, archivos públicos ni duplicados
       200,
     );
 });
+
+test("Sin fecha requiere una elección explícita y admite completar la fecha después", async () => {
+  const { readActivityText } = await import("../src/lib/activity-import");
+  const missing = {
+    ...activity,
+    date: null,
+    title: "Actividad humanitaria heridos",
+    municipality: "Olaya Herrera",
+    program: "Acción Unificada",
+  };
+  const council = {
+    date: null,
+    municipality: "Córdoba",
+    recordType: "Consejo de seguridad",
+  };
+  for (const date of [undefined, "", "2026-02-30"])
+    assert.throws(() => validateActivity({ ...missing, date }));
+  assert.throws(() => validateActivity({ ...missing, recordType: "Noticia" }));
+  const { activities } = await readActivityText(
+    JSON.stringify([missing, council]),
+  );
+  assert.deepEqual(
+    activities?.map((a) => a.date),
+    [null, null],
+  );
+  const post = () => request("/api/jornadas", "POST", activities, editor);
+  assert.equal((await post()).status, 201);
+  assert.equal((await post()).status, 409);
+  const additions = db.listActivities().filter((a) => a.date === null);
+  assert.equal(additions.length, 2);
+  for (const row of additions) {
+    const updated = { ...row, date: "2026-05-10" };
+    assert.equal(
+      (await request("/api/jornadas", "PUT", updated, editor)).status,
+      200,
+    );
+    assert.equal(
+      db.listActivities().find((a) => a.id === row.id)?.date,
+      updated.date,
+    );
+    assert.equal(
+      (await request("/api/jornadas", "DELETE", { id: row.id }, admin)).status,
+      200,
+    );
+  }
+});

@@ -204,6 +204,7 @@ export function validatePin(input: unknown) {
     throw new AppError(
       "Registra el consejo por fecha y territorio, sin adjuntar un PIN.",
     );
+  if (activity.date === null) throw new AppError("El PIN requiere una fecha.");
   const { pinHash, pinNumber } = input as ActivityInput;
   if (
     typeof pinHash !== "string" ||

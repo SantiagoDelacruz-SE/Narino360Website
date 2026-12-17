@@ -14,6 +14,7 @@ import {
 import {
   COMPONENTS,
   activityMunicipalities,
+  newestActivityFirst,
   assetComponent,
   recordTypeOf,
   type Activity,
@@ -182,7 +183,7 @@ export default function ComponentsHub({
 
   const records = activities
     .filter((a) => a.program === component)
-    .sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
+    .sort(newestActivityFirst);
   const documents = assets.filter(
     (asset) => assetComponent(asset, activities) === component,
   );
@@ -416,7 +417,7 @@ export default function ComponentsHub({
                       </span>
                       <span>
                         <CalendarDays size={14} />
-                        {a.date}
+                        {a.date ?? "Sin fecha"}
                       </span>
                     </div>
                     <h3>{a.title}</h3>

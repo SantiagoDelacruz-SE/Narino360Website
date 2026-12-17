@@ -6,6 +6,7 @@ import {
   COUNCIL,
   recordTypeOf,
   activityMunicipalities,
+  newestActivityFirst,
   type Activity,
 } from "@/lib/domain";
 import {
@@ -54,7 +55,7 @@ export default function MunicipalMapPanel({
   const chosen = municipality || selected;
   const current = summaries.find((s) => s.name === chosen);
   const records = [...(current ? current.records : territorialRecords)].sort(
-    (a, b) => b.date.localeCompare(a.date) || b.id - a.id,
+    newestActivityFirst,
   );
   return (
     <section className="panel map-panel municipal-map-panel">
@@ -235,7 +236,7 @@ export default function MunicipalMapPanel({
                 <strong>{a.title}</strong>
                 <span>
                   {activityMunicipalities(a).join(", ")} ·{" "}
-                  {a.date.split("-").reverse().join("/")}
+                  {a.date ? a.date.split("-").reverse().join("/") : "Sin fecha"}
                 </span>
                 <span className="map-record-open">Ver registro →</span>
               </button>

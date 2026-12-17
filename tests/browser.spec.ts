@@ -2938,3 +2938,63 @@ test("Consejos de seguridad por municipio y por sesión en la vista general", as
     "departamental",
   );
 });
+
+test("Totales institucionales y consejos sin fecha en la consulta general", async ({
+  page,
+}) => {
+  await page.goto("/acceso");
+  await page.getByLabel("Usuario", { exact: true }).fill("admin-prueba");
+  await page
+    .getByLabel("Contraseña", { exact: true })
+    .fill("Clave-Solo-Pruebas-2026");
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true });
+  await button("Ingresar al observatorio").click();
+  const reported = page.getByRole("region", {
+    name: "Totales institucionales",
+  });
+  await expect(reported.locator(".kpi-value")).toHaveText([
+    "7.831",
+    "15",
+    "$7.072.321.869",
+  ]);
+  await page.setViewportSize({ width: 360, height: 800 });
+  expect(
+    await reported
+      .locator(".kpi-value")
+      .evaluateAll((nodes) =>
+        nodes.every((n) => n.scrollWidth <= n.clientWidth),
+      ),
+  ).toBe(true);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await button("Jornadas y actividades").click();
+  await button("Nueva jornada").click();
+  const dialog = page.getByRole("dialog");
+  await dialog
+    .getByLabel("Tipo de registro")
+    .selectOption("Consejo de seguridad");
+  await dialog.getByLabel("Sin fecha", { exact: true }).check();
+  await expect(dialog.getByLabel("Fecha", { exact: true })).toBeDisabled();
+  await dialog.getByRole("checkbox", { name: "Córdoba", exact: true }).check();
+  await button("Registrar consejo de seguridad").click();
+  await expect(dialog).toHaveCount(0);
+  const row = page
+    .getByRole("row")
+    .filter({ hasText: "Consejo de seguridad Córdoba" });
+  await expect(row).toContainText("Sin fecha");
+  await button("Vista general").click();
+  await page
+    .getByLabel("Filtrar tipo de registro")
+    .selectOption("Consejo de seguridad");
+  await expect(reported).toHaveCount(0);
+  const record = page
+    .locator(".map-record")
+    .filter({ hasText: "Consejo de seguridad Córdoba" });
+  await expect(record).toContainText("Sin fecha");
+  await page.getByLabel("Fecha final").fill("2026-12-31");
+  await expect(record).toHaveCount(0);
+  await page.getByLabel("Fecha final").fill("");
+  await expect(record).toHaveCount(1);
+  await page.getByLabel("Fecha inicial").fill("2026-01-01");
+  await expect(record).toHaveCount(0);
+});

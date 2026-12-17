@@ -81,6 +81,8 @@ export async function PUT(request: Request) {
     const validated = validateActivity(
       previous.xUrl ? { ...input, xUrl: previous.xUrl } : input,
     );
+    if (previous.pinHash && validated.date === null)
+      throw new AppError("El PIN requiere una fecha.");
     if (validated.xUrl && !previous.xUrl) await previewXPost(validated.xUrl);
     saveActivities(
       [

@@ -44,10 +44,10 @@ export async function readActivityText(
         !row ||
         typeof row !== "object" ||
         !("date" in row) ||
-        typeof row.date !== "string"
+        (row.date !== null && typeof row.date !== "string")
       )
         throw new AppError("Falta el campo date de la jornada.");
-      const dates = activityDates(row.date);
+      const dates = row.date === null ? [null] : activityDates(row.date);
       if (dates.length !== 1)
         throw new AppError(
           "Indica una fecha válida en formato AAAA-MM-DD o DD/MM/AAAA.",

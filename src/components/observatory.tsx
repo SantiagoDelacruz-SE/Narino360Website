@@ -8,6 +8,8 @@ import {
   ArrowDownToLine,
   ArrowRight,
   Building2,
+  GraduationCap,
+  Wallet,
   CalendarDays,
   Check,
   ChevronRight,
@@ -50,6 +52,7 @@ import {
   type Component,
   type RecordType,
   REFERENCES,
+  INSTITUTIONAL_TOTALS,
   normalize,
   canEditContent,
   ACCOUNT_ROLES,
@@ -102,13 +105,15 @@ type ModalState =
   | { type: "account" }
   | null;
 const programIcons = [BookOpen, Utensils, Sprout, Users];
-const formatDate = (date: string) =>
-  new Intl.DateTimeFormat("es-CO", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-    timeZone: "UTC",
-  }).format(new Date(date));
+const formatDate = (date: string | null) =>
+  date === null
+    ? "Sin fecha"
+    : new Intl.DateTimeFormat("es-CO", {
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
+        timeZone: "UTC",
+      }).format(new Date(date));
 export default function Observatory({
   user,
   initialActivities,
@@ -188,8 +193,8 @@ export default function Observatory({
           (!program || a.program === program) &&
           (!recordType || recordTypeOf(a) === recordType) &&
           (!municipality || activityMunicipalities(a).includes(municipality)) &&
-          (!since || a.date >= since) &&
-          (!until || a.date <= until) &&
+          (!since || (a.date !== null && a.date >= since)) &&
+          (!until || (a.date !== null && a.date <= until)) &&
           (!search ||
             normalize(
               (a.pinNumber ? "PIN " + a.pinNumber + " " : "") +
@@ -312,7 +317,7 @@ export default function Observatory({
         ID: a.id,
         PIN: a.pinNumber || "",
         Envio_WhatsApp: a.pinSentAt || "",
-        Fecha: a.date,
+        Fecha: a.date ?? "Sin fecha",
         Titulo: a.title,
         Municipio: activityMunicipalities(a).join("; ") || territoryLabel(a),
         Alcance_resultados:
@@ -784,17 +789,15 @@ export default function Observatory({
                       }
                       color="amber"
                     />
-                    <Kpi
-                      icon={Building2}
-                      label="Familias beneficiadas"
-                      value={resultValue(totals.families)}
-                      note={
-                        "Meta de referencia: " +
-                        number(REFERENCES.families) +
-                        sharedNote
-                      }
-                      color="purple"
-                    />
+                    {filtersActive && (
+                      <Kpi
+                        icon={Building2}
+                        label="Familias beneficiadas"
+                        value={resultValue(totals.families)}
+                        note={"Cifras por jornada" + sharedNote}
+                        color="purple"
+                      />
+                    )}
                     <Kpi
                       icon={ShieldCheck}
                       label="Armas registradas"
@@ -804,6 +807,36 @@ export default function Observatory({
                     />
                   </div>
                 </>
+              )}
+              {!filtersActive && (
+                <section
+                  className="reported-kpis"
+                  aria-label="Totales institucionales"
+                >
+                  <Kpi
+                    icon={Building2}
+                    label="Familias beneficiadas"
+                    value={number(INSTITUTIONAL_TOTALS.families)}
+                    note="Total institucional"
+                    color="purple"
+                  />
+                  <Kpi
+                    icon={GraduationCap}
+                    label="Instituciones educativas"
+                    value={number(INSTITUTIONAL_TOTALS.schools)}
+                    note="Total institucional"
+                    color="blue"
+                  />
+                  <Kpi
+                    icon={Wallet}
+                    label="Inversión en seguridad"
+                    value={
+                      "$" + number(INSTITUTIONAL_TOTALS.securityInvestment)
+                    }
+                    note="Total institucional en pesos colombianos"
+                    color="green"
+                  />
+                </section>
               )}
               <ImpactOverview
                 component={program}
@@ -960,9 +993,10 @@ export default function Observatory({
               <div className="data-note">
                 <CircleHelp size={15} />
                 <p>
-                  Las cifras institucionales son referencias aportadas, no
-                  resultados verificados. Personas y familias se acumulan por
-                  jornada y pueden incluir participantes recurrentes.
+                  Los totales institucionales se muestran solo en la vista sin
+                  filtros. Al filtrar, las cifras de personas y familias se
+                  calculan por jornada y pueden incluir participantes
+                  recurrentes.
                 </p>
               </div>
             </>

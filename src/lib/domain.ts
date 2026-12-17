@@ -127,7 +127,7 @@ export type ActivityInput = {
   pinSentAt?: string;
   recordType?: RecordType;
   title: string;
-  date: string;
+  date: string | null;
   municipality: string;
   municipalities?: string[];
   program: Program | "";
@@ -185,6 +185,9 @@ export function activityMunicipalities(
       ? [activity.municipality]
       : [];
 }
+export function newestActivityFirst(a: Activity, b: Activity) {
+  return (b.date ?? "").localeCompare(a.date ?? "") || b.id - a.id;
+}
 export function territoryLabel(a: ActivityInput) {
   return activityMunicipalities(a).join(", ") || a.councilScope || "";
 }
@@ -209,7 +212,9 @@ export function activityMetrics(
   );
   // One regional session has a separate record for each municipality of the Cordillera.
   const councils = records.filter((a) => a.recordType === COUNCIL);
-  const regional = councils.filter((a) => a.councilScope === "Cordillera");
+  const regional = councils.filter(
+    (a) => a.councilScope === "Cordillera" && a.date !== null,
+  );
   const councilCount =
     councils.length -
     regional.length +
@@ -271,11 +276,16 @@ export function assetComponent(
   // The existing bulletin library belonged to Observatorio before components.
   return asset.kind === "publicacion" ? "Observatorio" : null;
 }
+// Department-wide reported totals, without a per-activity breakdown.
+export const INSTITUTIONAL_TOTALS = {
+  families: 7831,
+  schools: 15,
+  securityInvestment: 7_072_321_869,
+} as const;
 export const REFERENCES = {
   municipalities: 64,
   coverage: 39,
   people: 31325,
-  families: 5755,
   weapons: 194,
 };
 export const normalize = (s: string) =>
@@ -404,11 +414,15 @@ export function validateActivity(value: unknown): ActivityInput {
       throw new AppError(k + ": valor no válido.");
     return n;
   };
-  const date = textField(a.date, "Fecha", 10);
+  const date =
+    a.date === null && (recordType === COUNCIL || recordType === "Actividad")
+      ? null
+      : textField(a.date, "Fecha", 10);
   if (
-    !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
-    !Number.isFinite(Date.parse(date)) ||
-    new Date(date).toISOString().slice(0, 10) !== date
+    date !== null &&
+    (!/^\d{4}-\d{2}-\d{2}$/.test(date) ||
+      !Number.isFinite(Date.parse(date)) ||
+      new Date(date).toISOString().slice(0, 10) !== date)
   )
     throw new AppError("Fecha no válida.");
   // Build council data only from controlled fields. Never persist free text from a report.

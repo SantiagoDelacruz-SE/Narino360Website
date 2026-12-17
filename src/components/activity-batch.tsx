@@ -58,7 +58,7 @@ export default function ActivityBatch({
           {rows.map((item, i) => (
             <li key={i}>
               {matches[i] && <b>Repetida · </b>}
-              {item.date} · {item.title}
+              {item.date ?? "Sin fecha"} · {item.title}
               {item.recordType !== COUNCIL && (
                 <>
                   {" "}

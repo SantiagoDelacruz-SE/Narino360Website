@@ -56,6 +56,10 @@ export default function ActivityForm({
     [importError, setImportError] = useState(""),
     [importRows, setImportRows] = useState<ActivityInput[] | null>(null);
   const council = draft.recordType === COUNCIL;
+  const [noDate, setNoDate] = useState(activity?.date === null);
+  const allowNoDate =
+    council || (draft.recordType === "Actividad" && !activity?.pinHash);
+  const undated = allowNoDate && noDate;
   const [scope, setScope] = useState<CouncilScope>(
     activity?.councilScope ?? "Municipal",
   );
@@ -85,6 +89,31 @@ export default function ActivityForm({
         setMunicipalities(event.target.value ? [event.target.value] : []);
     },
   });
+  const dateControl = (
+    <div className="activity-date">
+      <label>
+        Fecha
+        <input
+          name="date"
+          type="date"
+          required={!undated}
+          disabled={undated}
+          {...field("date")}
+          value={undated ? "" : (draft.date ?? "")}
+        />
+      </label>
+      {allowNoDate && (
+        <label className="no-date">
+          <input
+            type="checkbox"
+            checked={noDate}
+            onChange={(e) => setNoDate(e.target.checked)}
+          />
+          Sin fecha
+        </label>
+      )}
+    </div>
+  );
   async function save(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setBusy(true);
@@ -109,6 +138,7 @@ export default function ActivityForm({
             : Number(data[name]);
       const validated = validateActivity({
         ...data,
+        ...(undated ? { date: null } : {}),
         ...(council
           ? { councilScope: scope, municipalities }
           : multiple
@@ -254,10 +284,7 @@ export default function ActivityForm({
         {council ? (
           <>
             <div className="field-grid">
-              <label>
-                Fecha
-                <input name="date" type="date" required {...field("date")} />
-              </label>
+              {dateControl}
               <label>
                 Alcance del consejo
                 <select
@@ -323,10 +350,7 @@ export default function ActivityForm({
               />
             </label>
             <div className="field-grid">
-              <label>
-                Fecha
-                <input name="date" type="date" required {...field("date")} />
-              </label>
+              {dateControl}
               {!multiple && (
                 <label>
                   Municipio

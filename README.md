@@ -201,6 +201,11 @@ valores pendientes; no pasa la validación hasta completar los campos obligatori
 como fecha, municipio, objetivo y resumen. No incluye datos de demostración
 importables por accidente.
 
+En **Actividad** y **Consejo de seguridad** se puede marcar **Sin fecha** de
+forma explícita. En JSON se representa con `"date": null`. Estos registros se
+incluyen en los totales y el mapa cuando corresponda, se ordenan después de los
+fechados y se excluyen al aplicar cualquier límite de fecha. Los PIN requieren fecha.
+
 Para **Consejo de seguridad**, entra por **Jornadas y actividades → Nueva jornada**.
 Indica la fecha y el alcance. El título se genera a partir del territorio. Estos
 registros son independientes de los componentes y no admiten datos del caso,
@@ -268,7 +273,13 @@ incluso si el intento anterior termina tarde. No cierres el formulario ni recarg
 la página: la cola se conserva solo mientras esa ventana está abierta. **Elegir
 otros archivos** descarta la cola pendiente; no elimina los archivos ya guardados.
 
-Las referencias aportadas de 39 municipios, 31.325 personas, 5.755 familias y 194
+La vista general sin filtros muestra las cifras institucionales de 7.831 familias
+beneficiadas, 15 instituciones educativas y $7.072.321.869 de inversión en seguridad.
+Son totales reportados, sin desglose territorial. Con filtros solo se cuentan las
+familias informadas en las jornadas seleccionadas. Los totales institucionales no
+se suman a las jornadas, las entregas ni los proyectos FONSET.
+
+Las referencias aportadas de 39 municipios, 31.325 personas y 194
 armas se muestran separadas de los resultados calculados. No se usan como datos
 operativos. Personas y familias son acumulados por jornada y pueden incluir
 participantes recurrentes. La validación geográfica usa un rango aproximado del
