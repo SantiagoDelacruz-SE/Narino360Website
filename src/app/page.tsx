@@ -3,13 +3,13 @@ import { redirect } from "next/navigation";
 import { COOKIE, sessionIdentity } from "@/lib/auth";
 import { listImpactReports } from "@/lib/impacts";
 import { listActivities } from "@/lib/db";
-import { readCatalog } from "@/lib/media";
+import { publicationCatalog } from "@/lib/media";
 import Observatory from "@/components/observatory";
 export const runtime = "nodejs";
 export default async function Home() {
   const user = sessionIdentity((await cookies()).get(COOKIE)?.value);
   if (!user) redirect("/acceso");
-  const catalog = readCatalog();
+  const catalog = publicationCatalog();
   return (
     <Observatory
       user={user}

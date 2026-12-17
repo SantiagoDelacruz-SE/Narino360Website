@@ -13,7 +13,14 @@ import {
   Trash2,
   Eye,
 } from "lucide-react";
-import { normalize, type Asset, type Component } from "@/lib/domain";
+import {
+  assetComponent,
+  bulletinTitle,
+  type Activity,
+  normalize,
+  type Asset,
+  type Component,
+} from "@/lib/domain";
 import { api, number } from "./api";
 
 const dateLabel = (value: string) =>
@@ -25,6 +32,7 @@ const dateLabel = (value: string) =>
   }).format(new Date(value));
 export default function Publications({
   assets,
+  activities,
   canEdit,
   onUpload,
   onRefresh,
@@ -33,6 +41,7 @@ export default function Publications({
   component,
 }: {
   assets: Asset[];
+  activities?: Activity[];
   canEdit: boolean;
   onUpload: () => void;
   onRefresh: () => Promise<void>;
@@ -42,6 +51,14 @@ export default function Publications({
 }) {
   const { sections, admin } = useContext(PublicationContext);
   const [editing, setEditing] = useState<Asset | null>(null);
+  const automaticTitle =
+    editing?.kind === "publicacion"
+      ? bulletinTitle(
+          component ?? assetComponent(editing, activities) ?? "",
+          editing.publicationType,
+          editing.publicationDate,
+        )
+      : null;
   const [managing, setManaging] = useState(false);
   const [message, setMessage] = useState("");
   const [type, setType] = useState(""),
@@ -158,6 +175,9 @@ export default function Publications({
                   id: editing.id,
                   title: String(data.get("title")),
                   section: String(data.get("section")),
+                  ...(automaticTitle && {
+                    publicationDate: String(data.get("publicationDate")),
+                  }),
                 });
               }}
             >
@@ -166,22 +186,45 @@ export default function Publications({
                 <input
                   name="title"
                   maxLength={200}
-                  defaultValue={editing.title}
+                  value={automaticTitle ?? editing.title}
+                  readOnly={!!automaticTitle}
+                  onChange={(e) =>
+                    setEditing({ ...editing, title: e.target.value })
+                  }
                   required
-                  autoFocus
                 />
               </label>
               <label>
                 Sección
                 <select
                   name="section"
-                  defaultValue={editing.publicationType || "Otros productos"}
+                  value={editing.publicationType || "Otros productos"}
+                  onChange={(e) =>
+                    setEditing({ ...editing, publicationType: e.target.value })
+                  }
                 >
                   {sections.map((s) => (
                     <option key={s}>{s}</option>
                   ))}
                 </select>
               </label>
+              {automaticTitle && (
+                <label>
+                  Fecha de publicación
+                  <input
+                    name="publicationDate"
+                    type="date"
+                    required
+                    value={editing.publicationDate ?? ""}
+                    onChange={(e) =>
+                      setEditing({
+                        ...editing,
+                        publicationDate: e.target.value,
+                      })
+                    }
+                  />
+                </label>
+              )}
               <button disabled={busy} className="button primary">
                 Guardar cambios
               </button>

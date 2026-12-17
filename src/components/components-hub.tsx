@@ -171,6 +171,7 @@ export default function ComponentsHub({
         </div>
         {library && (
           <Publications
+            activities={activities}
             assets={assets}
             canEdit={canEdit}
             onUpload={() => onUpload()}

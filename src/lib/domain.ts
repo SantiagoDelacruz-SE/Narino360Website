@@ -525,6 +525,21 @@ export function passwordField(value: unknown): string {
   return value;
 }
 
+export function bulletinTitle(
+  program: string,
+  section?: string,
+  date?: string,
+) {
+  if (program !== "Observatorio" || !section) return null;
+  const type = PUBLICATION_TYPES.find(
+    (t) => t.startsWith("Boletín ") && normalize(t) === normalize(section),
+  );
+  if (!type) return null;
+  return (
+    type + " - " + (date ? date.split("-").reverse().join("/") : "DD/MM/AAAA")
+  );
+}
+
 export function publicationMetadata(
   value: {
     publicationType: unknown;

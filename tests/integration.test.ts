@@ -752,7 +752,8 @@ test("El Observatorio guarda las seis categorías y permite descargas privadas d
   for (const category of PUBLICATION_TYPES) {
     const data = new FormData();
     data.set("kind", "publicacion");
-    data.set("title", category + " de prueba");
+    if (category !== "Boletín diario")
+      data.set("title", category + " de prueba");
     data.set("caption", "Producto institucional de prueba");
     data.set("publicationType", category);
     data.set("publicationDate", "2026-11-05");
@@ -769,6 +770,12 @@ test("El Observatorio guarda las seis categorías y permite descargas privadas d
     assert.equal(result.status, 201, await result.clone().text());
     const { asset } = await result.json();
     assert.equal(asset.publicationType, category);
+    assert.equal(
+      asset.title,
+      category.startsWith("Boletín ")
+        ? category + " - 05/11/2026"
+        : category + " de prueba",
+    );
     assert.equal(asset.publicationDate, "2026-11-05");
     ids.push(asset.id);
     const download = await request(
@@ -793,6 +800,28 @@ test("El Observatorio guarda las seis categorías y permite descargas privadas d
   assert.equal(readAssets().filter((a) => a.kind === "publicacion").length, 6);
   const patch = async (data: unknown, session = admin) =>
     (await request("/api/media", "PATCH", data, session)).status;
+  assert.equal(
+    await patch({
+      action: "edit",
+      id: ids[0],
+      title: "Fecha inválida",
+      publicationDate: "2026-02-29",
+    }),
+    400,
+  );
+  assert.equal(
+    await patch({
+      action: "edit",
+      id: ids[0],
+      title: "Ignorar",
+      publicationDate: "2024-02-29",
+    }),
+    200,
+  );
+  assert.equal(
+    readAssets().find((a) => a.id === ids[0])?.title,
+    "Boletín diario - 29/02/2024",
+  );
   const create = { action: "create", name: "Regional" };
   assert.equal(await patch(create, editor), 403);
   assert.equal(await patch(create), 200);
@@ -827,6 +856,57 @@ test("El Observatorio guarda las seis categorías y permite descargas privadas d
       (await request("/api/media", "DELETE", { id }, editor)).status,
       200,
     );
+});
+
+test("El catálogo conserva el asunto temático, las fuentes y los títulos de otros componentes", async () => {
+  const { writeAssets, readAssets, publicationCatalog } = await import(
+    "../src/lib/media"
+  );
+  const before = readAssets();
+  const daily: Asset = {
+    id: "previo",
+    kind: "publicacion",
+    title: "Corte diario 5 de marzo",
+    publicationType: "Boletín diario",
+    publicationDate: "2026-03-05",
+    createdAt: "2026-05-03",
+    caption: "",
+    municipality: "",
+    program: "",
+    activityId: null,
+    filename: "previo.pdf",
+  };
+  const items = [
+    daily,
+    {
+      ...daily,
+      id: "tema",
+      publicationType: "Boletín temático",
+      title: "Análisis regional",
+      caption: "Informe",
+    },
+    { ...daily, id: "externo", program: "Acción Unificada" },
+    { ...daily, id: "sinfecha", publicationDate: undefined },
+    { ...daily, id: "otro", publicationType: "Otros productos" },
+  ];
+  try {
+    writeAssets(items);
+    const { assets } = publicationCatalog();
+    assert.deepEqual(
+      assets.map((a) => a.title),
+      [
+        "Boletín diario - 05/03/2026",
+        "Boletín temático - 05/03/2026",
+        daily.title,
+        daily.title,
+        daily.title,
+      ],
+    );
+    assert.equal(assets[1].caption, "Análisis regional · Informe");
+    assert.equal(readAssets()[0].title, daily.title);
+  } finally {
+    writeAssets(before);
+  }
 });
 
 test("El Observatorio rechaza categorías, fechas y archivos no válidos", async () => {

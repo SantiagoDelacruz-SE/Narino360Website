@@ -5,6 +5,7 @@ import { Upload } from "lucide-react";
 import {
   MUNICIPALITIES,
   COUNCIL,
+  bulletinTitle,
   activityMunicipalities,
   COMPONENTS,
   type Component,
@@ -36,6 +37,14 @@ export default function MediaUpload({
     [error, setError] = useState(""),
     [progress, setProgress] = useState(""),
     [batch, setBatch] = useState<UploadBatch | null>(null);
+  const [program, setProgram] = useState<string>(
+    initialProgram ?? (kind === "publicacion" ? "Observatorio" : ""),
+  );
+  const [section, setSection] = useState("");
+  const [date, setDate] = useState("");
+  const [manualTitle, setManualTitle] = useState("");
+  const automaticTitle =
+    kind === "publicacion" ? bulletinTitle(program, section, date) : null;
   const maxFiles = kind === "diapositiva" ? 100 : 20;
   const lifecycle = useRef<AbortController | null>(null);
   useEffect(() => {
@@ -109,7 +118,7 @@ export default function MediaUpload({
         data.set("uploadId", uploadId);
         data.set("file", prepared);
         data.set("kind", kind);
-        if (total > 1)
+        if (total > 1 && !automaticTitle)
           data.set(
             "title",
             String(form.get("title")).slice(0, 190) + " · " + (index + 1),
@@ -176,36 +185,14 @@ export default function MediaUpload({
               ? "Selecciona hasta 100 diapositivas, preferiblemente en formato 16:9. Se cargarán de una en una, ordenadas por nombre (01, 02, 03…)."
               : "Los archivos se guardan por separado de la base de datos y estarán disponibles para los usuarios con sesión."}
         </div>
-        <label>
-          Título
-          <input
-            name="title"
-            required
-            maxLength={200}
-            placeholder={
-              kind === "publicacion"
-                ? "Título del boletín o producto"
-                : kind === "diapositiva"
-                  ? "Título de la diapositiva"
-                  : "Nombre de la evidencia"
-            }
-          />
-        </label>
-        <label>
-          Descripción o fuente
-          <textarea
-            name="caption"
-            maxLength={2000}
-            rows={3}
-            placeholder="Contexto, fecha, entidad o referencia documental"
-          />
-        </label>
         {kind === "publicacion" && (
           <div className="field-grid">
             <label>
               Tipo de publicación
               <select
                 name="publicationType"
+                value={section}
+                onChange={(e) => setSection(e.target.value)}
                 aria-label="Tipo de publicación"
                 required
               >
@@ -217,10 +204,48 @@ export default function MediaUpload({
             </label>
             <label>
               Fecha de publicación
-              <input name="publicationDate" type="date" required />
+              <input
+                name="publicationDate"
+                type="date"
+                value={date}
+                onChange={(e) => setDate(e.target.value)}
+                required
+              />
             </label>
           </div>
         )}
+        <label>
+          Título
+          <input
+            name="title"
+            value={automaticTitle ?? manualTitle}
+            readOnly={!!automaticTitle}
+            onChange={(e) => setManualTitle(e.target.value)}
+            required
+            maxLength={200}
+            placeholder={
+              kind === "publicacion"
+                ? "Título del boletín o producto"
+                : kind === "diapositiva"
+                  ? "Título de la diapositiva"
+                  : "Nombre de la evidencia"
+            }
+          />
+        </label>
+        {automaticTitle && (
+          <p className="form-help">
+            El título se genera con el tipo y la fecha de publicación.
+          </p>
+        )}
+        <label>
+          Descripción o fuente
+          <textarea
+            name="caption"
+            maxLength={2000}
+            rows={3}
+            placeholder="Contexto, fecha, entidad o referencia documental"
+          />
+        </label>
         {kind !== "diapositiva" && (
           <label>
             Componente
@@ -228,9 +253,8 @@ export default function MediaUpload({
               name="program"
               aria-label="Componente del archivo"
               required={kind === "publicacion"}
-              defaultValue={
-                initialProgram ?? (kind === "publicacion" ? "Observatorio" : "")
-              }
+              value={program}
+              onChange={(e) => setProgram(e.target.value)}
             >
               <option value="">Sin componente asociado</option>
               {COMPONENTS.map((name) => (

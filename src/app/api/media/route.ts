@@ -4,13 +4,15 @@ import { randomUUID } from "node:crypto";
 import sharp from "sharp";
 import { imageTask, previewBuffer, thumbnailPath } from "@/lib/images";
 import {
+  applyBulletinTitle,
+  publicationCatalog,
   readCatalog,
   readAssets,
   writeAssets,
   mediaDir,
   assetPath,
 } from "@/lib/media";
-import { audit, db } from "@/lib/db";
+import { audit, db, listActivities } from "@/lib/db";
 import {
   body,
   identity,
@@ -21,6 +23,8 @@ import {
 } from "@/lib/http";
 import {
   AppError,
+  assetComponent,
+  bulletinTitle,
   COUNCIL,
   normalize,
   textField,
@@ -34,7 +38,7 @@ export const runtime = "nodejs";
 export async function GET() {
   try {
     await identity();
-    return NextResponse.json(readCatalog());
+    return NextResponse.json(publicationCatalog());
   } catch (e) {
     return errorResponse(e);
   }
@@ -124,8 +128,12 @@ export async function POST(request: Request) {
     };
     const previous = previousUpload();
     if (previous) return reusedResponse(previous);
-    const title = textField(data.get("title"), "Título", 200),
-      caption = textField(data.get("caption") || "", "Descripción", 2000, 0);
+    const caption = textField(
+      data.get("caption") || "",
+      "Descripción",
+      2000,
+      0,
+    );
     const municipality = textField(
         data.get("municipality") || "",
         "Municipio",
@@ -162,6 +170,17 @@ export async function POST(request: Request) {
             readCatalog().sections,
           )
         : {};
+    const component =
+      program ||
+      (kind === "publicacion" && activityId
+        ? listActivities().find((a) => a.id === activityId)?.program
+        : "Observatorio");
+    const title =
+      bulletinTitle(
+        component ?? "",
+        metadata.publicationType,
+        metadata.publicationDate,
+      ) ?? textField(data.get("title"), "Título", 200);
     trace("received", { kind, bytes: file.size });
     const id = randomUUID(),
       buffer = Buffer.from(await file.arrayBuffer());
@@ -345,11 +364,37 @@ export async function PATCH(request: Request) {
     if (value.action === "edit") {
       const asset = publications.find((a) => a.id === value.id);
       if (!asset) throw new AppError("Publicación no encontrada.", 404);
-      asset.title = textField(value.title, "Título", 200);
       if (value.section !== undefined) {
         if (!sections.includes(value.section))
           throw new AppError("Sección no válida.");
         asset.publicationType = value.section;
+      }
+      const program = assetComponent(
+        asset,
+        !asset.program && asset.activityId ? listActivities() : [],
+      );
+      const automatic =
+        asset.kind === "publicacion" &&
+        bulletinTitle(program ?? "", asset.publicationType);
+      if (automatic) {
+        const { publicationDate } = publicationMetadata(
+          {
+            publicationType: asset.publicationType,
+            publicationDate: value.publicationDate ?? asset.publicationDate,
+          },
+          sections,
+        );
+        asset.publicationDate = publicationDate;
+        applyBulletinTitle(
+          asset,
+          bulletinTitle(
+            "Observatorio",
+            asset.publicationType,
+            publicationDate,
+          )!,
+        );
+      } else {
+        asset.title = textField(value.title, "Título", 200);
       }
     } else {
       if (user.role !== "Administrador")

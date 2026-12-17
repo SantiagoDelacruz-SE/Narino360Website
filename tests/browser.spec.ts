@@ -237,12 +237,12 @@ test("Observatorio permite publicar, filtrar, descargar y eliminar boletines", a
   await expect(page.locator(".heading-actions")).toBeHidden();
   for (const item of [
     {
-      title: "Boletín semanal de convivencia",
+      title: "Boletín semanal - 05/11/2026",
       type: "Boletín semanal",
       date: "2026-11-05",
     },
     {
-      title: "Balance mensual de seguridad",
+      title: "Boletín mensual - 01/11/2026",
       type: "Boletín mensual",
       date: "2026-11-01",
     },
@@ -251,7 +251,7 @@ test("Observatorio permite publicar, filtrar, descargar y eliminar boletines", a
       .getByRole("button", { name: "Cargar publicación", exact: true })
       .click();
     const dialog = page.getByRole("dialog");
-    await dialog.getByLabel("Título", { exact: true }).fill(item.title);
+
     await dialog
       .getByLabel("Descripción o fuente")
       .fill("Publicación de prueba del observatorio");
@@ -261,6 +261,9 @@ test("Observatorio permite publicar, filtrar, descargar y eliminar boletines", a
     await dialog
       .getByLabel("Fecha de publicación", { exact: true })
       .fill(item.date);
+    const title = dialog.getByLabel("Título", { exact: true });
+    await expect(title).toHaveValue(item.title);
+    await expect(title).not.toBeEditable();
     await dialog.locator('input[type="file"]').setInputFiles({
       name: "boletin.pdf",
       mimeType: "application/pdf",
@@ -279,7 +282,7 @@ test("Observatorio permite publicar, filtrar, descargar y eliminar boletines", a
     .click();
   await expect(page.locator(".publication-card")).toHaveCount(1);
   await expect(
-    page.getByRole("heading", { name: "Boletín semanal de convivencia" }),
+    page.getByRole("heading", { name: "Boletín semanal - 05/11/2026" }),
   ).toBeVisible();
   await page
     .getByRole("textbox", { name: "Buscar publicación", exact: true })
@@ -297,7 +300,7 @@ test("Observatorio permite publicar, filtrar, descargar y eliminar boletines", a
     .fill("2026-11-04");
   await expect(page.locator(".publication-card")).toHaveCount(1);
   await expect(
-    page.getByRole("heading", { name: "Balance mensual de seguridad" }),
+    page.getByRole("heading", { name: "Boletín mensual - 01/11/2026" }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Restablecer", exact: true }).click();
   await page.evaluate(() => window.scrollTo(0, 0));
@@ -309,14 +312,14 @@ test("Observatorio permite publicar, filtrar, descargar y eliminar boletines", a
   page.once("dialog", (dialog) => dialog.accept());
   await page
     .getByRole("button", {
-      name: "Eliminar publicación Boletín semanal de convivencia",
+      name: "Eliminar publicación Boletín semanal - 05/11/2026",
       exact: true,
     })
     .click();
   await expect(page.locator(".publication-card")).toHaveCount(1);
   await page.reload();
   await expect(
-    page.getByRole("heading", { name: "Balance mensual de seguridad" }),
+    page.getByRole("heading", { name: "Boletín mensual - 01/11/2026" }),
   ).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
   await expect
@@ -1503,7 +1506,7 @@ test("FONSET y componentes distinguen operativos y ferias; los PDF se leen con p
   await page.reload();
   await expect(
     page.getByRole("heading", {
-      name: "Boletín previo a componentes",
+      name: "Boletín diario - 09/11/2026",
       exact: true,
     }),
   ).toBeVisible();
@@ -1512,7 +1515,7 @@ test("FONSET y componentes distinguen operativos y ferias; los PDF se leen con p
   ).toHaveCount(0);
   await page
     .getByRole("button", {
-      name: "Previsualizar PDF Boletín previo a componentes",
+      name: "Previsualizar PDF Boletín diario - 09/11/2026",
       exact: true,
     })
     .click();
@@ -2514,15 +2517,26 @@ test("Menú, gestión de boletines y revisión de pines de WhatsApp", async ({
   await expect(dialog).not.toBeVisible();
   await page
     .locator(".publication-card")
-    .filter({ hasText: "Boletín para editar" })
+    .filter({ hasText: "Boletín diario - 01/08/2026" })
+    .getByText("Editar título y sección", { exact: true })
+    .click();
+  await dialog.getByLabel("Fecha de publicación").fill("2026-08-02");
+  await expect(dialog.getByLabel("Título de publicación")).toHaveValue(
+    "Boletín diario - 02/08/2026",
+  );
+  await dialog.getByText("Guardar cambios").click();
+  await expect(dialog).not.toBeVisible();
+  await page
+    .locator(".publication-card")
+    .filter({ hasText: "Boletín diario - 02/08/2026" })
     .getByText("Editar título y sección", { exact: true })
     .click();
   await dialog
-    .getByLabel("Título de publicación")
-    .fill("Boletín regional actualizado");
-  await dialog
     .getByRole("combobox", { name: "Sección", exact: true })
     .selectOption("Boletines regionales");
+  await dialog
+    .getByLabel("Título de publicación")
+    .fill("Boletín regional actualizado");
   await dialog.getByText("Guardar cambios").click();
   await expect(dialog).not.toBeVisible();
   await page.reload();
