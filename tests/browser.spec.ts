@@ -3139,9 +3139,16 @@ test("Publicaciones de Comunicación estratégica muestra imágenes, videos y en
       .getByLabel("Título", { exact: true })
       .fill("Comunicaciones " + type);
     await dlg.getByLabel("Fecha de publicación").fill("2026-12-17");
-    if (type === "Enlace")
+    if (type === "Enlace") {
       await dlg.getByLabel("Enlace a la publicación").fill(source);
-    else
+      await expect(dlg.getByAltText("Vista previa del enlace")).toBeVisible();
+      await expect(dlg.getByLabel("Descripción")).toHaveValue(
+        "Acciones & resultados",
+      );
+      await expect(dlg.getByLabel("Título", { exact: true })).toHaveValue(
+        "Comunicaciones Enlace",
+      );
+    } else
       await dlg
         .locator("input[type=file]")
         .setInputFiles(
@@ -3158,6 +3165,17 @@ test("Publicaciones de Comunicación estratégica muestra imágenes, videos y en
   await expect(
     page.getByRole("link", { name: "Ver en Facebook" }),
   ).toHaveAttribute("href", source);
+  await expect(cards.locator(".comm-cover")).toHaveAttribute("href", source);
+  await expect(cards.locator(".comm-cover img")).toHaveJSProperty(
+    "naturalWidth",
+    320,
+  );
+  await expect(cards.getByText("Acciones & resultados")).toBeVisible();
+  await page
+    .getByRole("combobox", { name: "Formato", exact: true })
+    .selectOption("Enlace");
+  await expect(cards).toHaveCount(1);
+  await button("Restablecer").click();
   await button("Ampliar Comunicaciones Imagen").click();
   await expect(dlg.getByRole("img")).toBeVisible();
   await button("Cerrar").click();

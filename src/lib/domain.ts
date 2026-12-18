@@ -178,6 +178,7 @@ export type Asset = {
   filename: string;
   createdAt: string;
   uploadId?: string;
+  linkPreview?: boolean;
   publicationType?: string;
   publicationDate?: string;
   url?: string;

@@ -8,7 +8,7 @@ import {
 export const VIDEO_MB = 80;
 export const IMAGE_MB = 15;
 export function publicationFormat(asset: Asset) {
-  if (!asset.filename) return "Enlace";
+  if (!asset.filename || asset.linkPreview) return "Enlace";
   return /\.(mp4|webm)$/.test(asset.filename) ? "Video" : "Imagen";
 }
 
@@ -35,4 +35,18 @@ export function communicationFields(
     url = parsed.href;
   }
   return { title, caption, publicationDate, url };
+}
+
+export function isFacebookLink(value: string) {
+  const url = URL.parse(value);
+  return (
+    !!url &&
+    url.protocol === "https:" &&
+    !url.port &&
+    !url.username &&
+    !url.password &&
+    /^(?:(?:www|m|web|mbasic)\.)?(?:facebook\.com|fb\.watch|fb\.com)$/.test(
+      url.hostname,
+    )
+  );
 }

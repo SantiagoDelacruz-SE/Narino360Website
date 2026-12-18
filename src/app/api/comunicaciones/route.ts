@@ -4,13 +4,20 @@ import sharp from "sharp";
 import { AppError, type Asset } from "@/lib/domain";
 import { communicationFields } from "@/lib/communications";
 import { receivePost, mediaExtension } from "@/lib/communication-upload";
-import { imageTask } from "@/lib/images";
+import { imageTask, thumbnailPath } from "@/lib/images";
 import { audit } from "@/lib/db";
 import { editor, actor, body, errorResponse, sameOrigin } from "@/lib/http";
 import { assetPath, mediaDir, readAssets, writeAssets } from "@/lib/media";
 export const runtime = "nodejs";
 
-export async function POST(request: Request) {
+export function POST(request: Request) {
+  return save(request, false);
+}
+export function PATCH(request: Request) {
+  return save(request, true);
+}
+
+async function save(request: Request, editing: boolean) {
   const id = randomUUID();
   const temp = assetPath(id + ".upload");
   let destination: string | undefined;
@@ -18,8 +25,12 @@ export async function POST(request: Request) {
     sameOrigin(request);
     const user = await editor();
     await mkdir(mediaDir, { recursive: true, mode: 0o700 });
-    const { fields, hasFile } = await receivePost(request, temp);
-    const details = communicationFields(fields, hasFile);
+    const { fields, hasFile } =
+      editing &&
+      request.headers.get("content-type")?.startsWith("application/json")
+        ? { fields: await body(request), hasFile: false }
+        : await receivePost(request, temp);
+    const preview = hasFile && (editing || fields.preview === "true");
     const uploadId = fields.uploadId;
     if (
       uploadId &&
@@ -29,6 +40,8 @@ export async function POST(request: Request) {
     let filename = "";
     if (hasFile) {
       const ext = await mediaExtension(temp);
+      if (preview && ext !== "webp")
+        throw new AppError("La portada debe ser una imagen.");
       filename = id + "." + ext;
       destination = assetPath(filename);
       if (ext === "webp") {
@@ -52,6 +65,36 @@ export async function POST(request: Request) {
       } else await rename(temp, destination);
     }
     const assets = readAssets();
+    if (editing) {
+      const asset = assets.find(
+        (a) => a.id === fields.id && a.kind === "comunicacion",
+      );
+      if (!asset) throw new AppError("Publicación no encontrada.", 404);
+      const attached = !!asset.filename && !asset.linkPreview;
+      if (attached && hasFile)
+        throw new AppError("La publicación ya tiene un archivo.");
+      const details = communicationFields(fields, attached);
+      const previous =
+        asset.linkPreview && (hasFile || asset.url !== details.url)
+          ? asset.filename
+          : "";
+      if (previous || hasFile) {
+        asset.filename = filename;
+        asset.linkPreview = hasFile || undefined;
+      }
+      Object.assign(asset, details);
+      writeAssets(assets);
+      destination = undefined;
+      if (previous) {
+        for (const path of [assetPath(previous), thumbnailPath(previous)])
+          await rm(path, { force: true }).catch(() =>
+            console.warn("No se pudo retirar la portada anterior."),
+          );
+      }
+      audit(actor(user), user.role, "comunicacion.editada", asset.id);
+      return Response.json({ asset });
+    }
+    const details = communicationFields(fields, hasFile && !preview);
     const existing =
       uploadId &&
       assets.find((a) => a.kind === "comunicacion" && a.uploadId === uploadId);
@@ -62,6 +105,7 @@ export async function POST(request: Request) {
       kind: "comunicacion",
       createdAt: new Date().toISOString(),
       filename,
+      linkPreview: preview || undefined,
       program: "",
       municipality: "",
       activityId: null,
@@ -76,24 +120,5 @@ export async function POST(request: Request) {
   } finally {
     await rm(temp, { force: true });
     if (destination) await rm(destination, { force: true });
-  }
-}
-
-export async function PATCH(request: Request) {
-  try {
-    sameOrigin(request);
-    const user = await editor();
-    const data = await body(request);
-    const assets = readAssets();
-    const asset = assets.find(
-      (a) => a.id === data.id && a.kind === "comunicacion",
-    );
-    if (!asset) throw new AppError("Publicación no encontrada.", 404);
-    Object.assign(asset, communicationFields(data, !!asset.filename));
-    writeAssets(assets);
-    audit(actor(user), user.role, "comunicacion.editada", asset.id);
-    return Response.json({ asset });
-  } catch (e) {
-    return errorResponse(e);
   }
 }

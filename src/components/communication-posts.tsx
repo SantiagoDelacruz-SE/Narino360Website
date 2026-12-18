@@ -1,6 +1,6 @@
 /* eslint-disable @next/next/no-img-element -- authenticated media */
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   ExternalLink,
   Images,
@@ -12,7 +12,12 @@ import {
   Video,
 } from "lucide-react";
 import { normalize, type Asset } from "@/lib/domain";
-import { IMAGE_MB, VIDEO_MB, publicationFormat } from "@/lib/communications";
+import {
+  IMAGE_MB,
+  VIDEO_MB,
+  isFacebookLink,
+  publicationFormat,
+} from "@/lib/communications";
 import { api } from "./api";
 import Modal from "./modal";
 
@@ -34,9 +39,52 @@ function PostForm({
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [uploadId] = useState(() => crypto.randomUUID());
+  const attached = !!post?.filename && !post.linkPreview;
+  const [url, setUrl] = useState(post?.url ?? "");
+  const [fileSelected, setFileSelected] = useState(false);
+  const [title, setTitle] = useState(post?.title);
+  const [caption, setCaption] = useState(post?.caption || undefined);
+  const [result, setResult] = useState<{
+    url: string;
+    image?: string;
+    title?: string;
+    caption?: string;
+  }>();
+  const savedCover = post?.linkPreview && url.trim() === post.url;
+  const target =
+    !attached && !fileSelected && !savedCover && isFacebookLink(url.trim())
+      ? url.trim()
+      : "";
+  const preview = result?.url === url.trim() ? result : undefined;
+  const loading = !!target && !preview;
+  useEffect(() => {
+    if (!target) return;
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      try {
+        const data = await api<{
+          title: string;
+          caption: string;
+          image: string;
+        }>("/api/comunicaciones/preview", {
+          method: "POST",
+          body: JSON.stringify({ url: target }),
+          signal: controller.signal,
+          timeoutMs: 13000,
+        });
+        if (!controller.signal.aborted) setResult({ ...data, url: target });
+      } catch {
+        if (!controller.signal.aborted) setResult({ url: target });
+      }
+    }, 400);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [target]);
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (busy) return;
+    if (busy || loading) return;
     const data = new FormData(e.currentTarget);
     const file = data.get("file");
     if (!(file instanceof File) || !file.size) data.delete("file");
@@ -65,19 +113,24 @@ function PostForm({
     setBusy(true);
     setError("");
     try {
-      data.set("uploadId", uploadId);
-      await api(
-        "/api/comunicaciones",
-        post
-          ? {
-              method: "PATCH",
-              body: JSON.stringify({
-                ...Object.fromEntries(data),
-                id: post.id,
-              }),
-            }
-          : { method: "POST", body: data, timeoutMs: 300000 },
-      );
+      if (post) data.set("id", post.id);
+      else data.set("uploadId", uploadId);
+      if (preview?.image && !data.has("file")) {
+        const bytes = Uint8Array.from(atob(preview.image.split(",")[1]), (c) =>
+          c.charCodeAt(0),
+        );
+        data.set(
+          "file",
+          new Blob([bytes], { type: "image/webp" }),
+          "portada.webp",
+        );
+        data.set("preview", "true");
+      }
+      await api("/api/comunicaciones", {
+        method: post ? "PATCH" : "POST",
+        body: data,
+        timeoutMs: 300000,
+      });
       await onSaved();
     } catch (err) {
       setError((err as Error).message);
@@ -95,12 +148,57 @@ function PostForm({
       <form onSubmit={submit} aria-busy={busy}>
         <fieldset className="catalog-form" disabled={busy}>
           <label>
+            Enlace a la publicación
+            <input
+              name="url"
+              type="url"
+              maxLength={2048}
+              value={url}
+              required={!!post && !attached}
+              onChange={(e) => {
+                setUrl(e.target.value);
+                if (
+                  post?.linkPreview &&
+                  (caption === post.caption || caption === undefined)
+                )
+                  setCaption(
+                    e.target.value.trim() === post.url
+                      ? post.caption
+                      : undefined,
+                  );
+              }}
+              placeholder="https://www.facebook.com/…"
+            />
+          </label>
+          {!attached && !fileSelected && (
+            <div className="form-help" role="status">
+              {loading ? (
+                "Buscando la vista previa en Facebook…"
+              ) : savedCover || preview?.image ? (
+                <img
+                  className="comm-preview"
+                  alt="Vista previa del enlace"
+                  src={
+                    savedCover
+                      ? "/api/media/" + post?.id + "?size=thumbnail"
+                      : preview?.image
+                  }
+                />
+              ) : preview ? (
+                "Facebook no ofreció una vista previa. Puedes adjuntar una imagen o guardar solo el enlace."
+              ) : (
+                "Pega un enlace público de Facebook para obtener la foto y la descripción."
+              )}
+            </div>
+          )}
+          <label>
             Título
             <input
               name="title"
               required
               maxLength={200}
-              defaultValue={post?.title}
+              value={title ?? preview?.title ?? ""}
+              onChange={(e) => setTitle(e.target.value)}
               placeholder="Nombre de la publicación"
             />
           </label>
@@ -124,48 +222,37 @@ function PostForm({
               name="caption"
               rows={3}
               maxLength={2000}
-              defaultValue={post?.caption}
+              value={caption ?? preview?.caption ?? ""}
+              onChange={(e) => setCaption(e.target.value)}
             />
           </label>
-          {!post && (
+          {!attached && (
             <>
               <label>
-                Imagen o video
+                {post ? "Cambiar portada del enlace" : "Imagen o video"}
                 <input
                   type="file"
                   name="file"
-                  accept="image/jpeg,image/png,image/webp,video/mp4,video/webm"
+                  onChange={(e) => setFileSelected(!!e.target.files?.length)}
+                  accept={
+                    post
+                      ? "image/jpeg,image/png,image/webp"
+                      : "image/jpeg,image/png,image/webp,video/mp4,video/webm"
+                  }
                 />
               </label>
               <p className="form-help">
-                JPG, PNG o WebP hasta {IMAGE_MB} MB. MP4 o WebM hasta {VIDEO_MB}{" "}
-                MB.
+                JPG, PNG o WebP hasta {IMAGE_MB} MB.
+                {!post && <> MP4 o WebM hasta {VIDEO_MB} MB.</>}
               </p>
             </>
-          )}
-          <label>
-            Enlace a la publicación
-            <input
-              name="url"
-              type="url"
-              maxLength={2048}
-              defaultValue={post?.url}
-              required={!!post && !post.filename}
-              placeholder="https://www.facebook.com/…"
-            />
-          </label>
-          {!post && (
-            <p className="form-help">
-              Puedes compartir solo un enlace o incluirlo con la imagen o el
-              video.
-            </p>
           )}
           {error && (
             <p role="alert" className="form-error">
               {error}
             </p>
           )}
-          <button className="button primary" disabled={busy}>
+          <button className="button primary" disabled={busy || loading}>
             {busy ? "Guardando…" : post ? "Guardar cambios" : "Publicar"}
           </button>
         </fieldset>
@@ -175,8 +262,7 @@ function PostForm({
 }
 
 function PostLink({ url }: { url: string }) {
-  const host = new URL(url).hostname;
-  const facebook = /(^|\.)(facebook\.com|fb\.watch|fb\.com)$/.test(host);
+  const facebook = isFacebookLink(url);
   return (
     <a
       className="button secondary"
@@ -300,8 +386,20 @@ export default function CommunicationPosts({
             const type = publicationFormat(a),
               Icon = icons[type],
               src = "/api/media/" + a.id;
+            const facebook = a.url && isFacebookLink(a.url);
             return (
               <article className="publication-card" key={a.id}>
+                {a.linkPreview && a.url && (
+                  <a
+                    className="comm-cover"
+                    href={a.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={"Abrir " + a.title}
+                  >
+                    <img alt="" src={src + "?size=thumbnail"} loading="lazy" />
+                  </a>
+                )}
                 {type === "Imagen" && (
                   <button
                     className="comm-image"
@@ -326,8 +424,17 @@ export default function CommunicationPosts({
                 )}
                 <div className="publication-card-body">
                   <div className="publication-date">
-                    <Icon size={16} />
-                    {type} ·{" "}
+                    {facebook && type === "Enlace" ? (
+                      <strong className="comm-facebook">
+                        <span aria-hidden="true">f</span>Facebook
+                      </strong>
+                    ) : (
+                      <>
+                        <Icon size={16} />
+                        {type}
+                      </>
+                    )}{" "}
+                    ·{" "}
                     <time dateTime={a.publicationDate}>
                       {formatter.format(new Date(a.publicationDate!))}
                     </time>
@@ -336,7 +443,7 @@ export default function CommunicationPosts({
                   {a.caption && (
                     <p className="publication-description">{a.caption}</p>
                   )}
-                  {a.url && (
+                  {a.url && !(facebook && type === "Enlace") && (
                     <small className="comm-host">
                       {new URL(a.url).hostname}
                     </small>

@@ -4571,3 +4571,44 @@ td small {
     gap: 5px;
   }
 }
+
+.comm-preview {
+  display: block;
+  max-width: 100%;
+  max-height: 200px;
+  border-radius: 8px;
+}
+.comm-cover {
+  display: block;
+  border-radius: 6px 6px 0 0;
+  overflow: hidden;
+  background: var(--surface);
+}
+.comm-cover img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  object-position: center 38%;
+}
+.comm-facebook {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: #185ca9;
+  font-size: 12px;
+}
+.comm-facebook span {
+  background: #1569cf;
+  width: 18px;
+  height: 18px;
+  color: white;
+  font: bold 18px/22px Arial, sans-serif;
+  text-align: center;
+  border-radius: 50%;
+}
+.comm-posts .publication-description {
+  font-size: 14px;
+  line-height: 1.55;
+  white-space: pre-line;
+}

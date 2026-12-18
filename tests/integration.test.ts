@@ -153,6 +153,46 @@ after(async () => {
   rmSync(temp, { recursive: true, force: true });
 });
 
+test("Previsualización de Facebook limitada a editores y a los dominios de origen", async () => {
+  const endpoint = "/api/comunicaciones/preview";
+  const url = "https://www.facebook.com/share/p/test/";
+  assert.equal((await request(endpoint, "POST", { url }, guest)).status, 403);
+  assert.equal(
+    (await request(endpoint, "POST", { url }, editor, "https://other.invalid"))
+      .status,
+    403,
+  );
+  for (const bad of [
+    "https://facebook.com.invalid/",
+    "https://facebook.com@otro.test/",
+    "http://facebook.com",
+    "https://facebook.com:9000/",
+  ]) {
+    assert.equal(
+      (await request(endpoint, "POST", { url: bad }, editor)).status,
+      400,
+    );
+  }
+  for (const path of ["redirect", "privado"]) {
+    assert.equal(
+      (
+        await request(
+          endpoint,
+          "POST",
+          { url: url.replace("test", path) },
+          editor,
+        )
+      ).status,
+      422,
+    );
+  }
+  const response = await request(endpoint, "POST", { url }, editor);
+  assert.equal(response.status, 200);
+  const preview = await response.json();
+  assert.equal(preview.caption, "Acciones & resultados");
+  assert.equal(preview.title, "Seguridad en Nariño");
+  assert.match(preview.image, /^data:image\/webp;base64,/);
+});
 test("Comunicaciones valida los enlaces, aísla las publicaciones y permite avanzar en los videos", async () => {
   const endpoint = "/api/comunicaciones";
   const url = "https://www.facebook.com/SubseSeguridadCiudadana/posts/123";
@@ -218,6 +258,49 @@ test("Comunicaciones valida los enlaces, aísla las publicaciones y permite avan
       )
     ).status,
     400,
+  );
+  const cover = form();
+  cover.set("id", asset.id);
+  cover.set("url", url);
+  const bytes = await sharp({
+    create: { width: 240, height: 180, channels: 3, background: "green" },
+  })
+    .png()
+    .toBuffer();
+  cover.set(
+    "file",
+    new Blob([new Uint8Array(bytes)], { type: "image/png" }),
+    "portada.png",
+  );
+  assert.equal((await request(endpoint, "PATCH", cover, guest)).status, 403);
+  const patched = await request(endpoint, "PATCH", cover, editor);
+  assert.equal(patched.status, 200);
+  const { asset: withCover } = await patched.json();
+  assert.equal(withCover.linkPreview, true);
+  assert.equal(withCover.id, asset.id);
+  assert.equal(
+    (
+      await request(
+        "/api/media/" + asset.id + "?size=thumbnail",
+        "GET",
+        undefined,
+        guest,
+      )
+    ).status,
+    200,
+  );
+  const preserved = await request(endpoint, "PATCH", edit, editor);
+  assert.equal((await preserved.json()).asset.filename, withCover.filename);
+  const changed = await request(
+    endpoint,
+    "PATCH",
+    { ...edit, url: "https://example.org" },
+    editor,
+  );
+  assert.equal((await changed.json()).asset.filename, "");
+  assert.equal(
+    (await request("/api/media/" + asset.id, "GET", undefined, guest)).status,
+    404,
   );
   assert.equal((await request(endpoint, "PATCH", edit, editor)).status, 200);
   assert.equal(
