@@ -162,6 +162,16 @@ anteriores y nuevos.
   resumen no cambia el resultado. Si X no devuelve el texto, reintenta más tarde.
   La noticia conserva su fuente y se rechazan enlaces repetidos aun si cambian los
   parámetros del enlace. No se publica en X ni se generan acciones en los mapas.
+- En **Comunicación estratégica → Publicaciones** (`#publicaciones`), los
+  administradores y editores pueden publicar, editar y retirar contenidos de
+  Nariño 360. Cada publicación tiene título, fecha, descripción opcional y
+  un enlace HTTPS, una imagen o un video. También se puede acompañar el
+  archivo con el enlace original de Facebook. Las imágenes JPG, PNG y WebP
+  admiten hasta 15 MB y los videos MP4 y WebM hasta 80 MB. Los videos se
+  conservan en su formato original y requieren un códec compatible con el
+  navegador. Para videos grandes se recomienda compartir el enlace.
+  Las publicaciones se consultan con sesión iniciada y se mantienen separadas
+  del mural, la presentación y el catálogo del Observatorio.
 - **Facebook** abre [SubseSeguridadCiudadana](https://www.facebook.com/SubseSeguridadCiudadana).
   Se puede configurar otra página institucional con `NEXT_PUBLIC_FACEBOOK_URL` antes de compilar.
 - Extracción por patrones de fecha (AAAA-MM-DD o DD/MM/AAAA), municipio, programa,

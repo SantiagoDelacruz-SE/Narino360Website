@@ -164,7 +164,12 @@ export const PUBLICATION_TYPES = [
 
 export type Asset = {
   id: string;
-  kind: "evidencia" | "diapositiva" | "documento" | "publicacion";
+  kind:
+    | "evidencia"
+    | "diapositiva"
+    | "documento"
+    | "publicacion"
+    | "comunicacion";
   title: string;
   caption: string;
   municipality: string;
@@ -175,6 +180,7 @@ export type Asset = {
   uploadId?: string;
   publicationType?: string;
   publicationDate?: string;
+  url?: string;
 };
 export const recordTypeOf = (
   activity: Pick<ActivityInput, "recordType">,
@@ -557,16 +563,19 @@ export function publicationMetadata(
   );
   if (!sections.includes(publicationType))
     throw new AppError("Tipo de publicación no válido.");
-  const publicationDate = textField(
-    value.publicationDate,
-    "Fecha de publicación",
-    10,
-  );
+  return {
+    publicationType,
+    publicationDate: validatePublicationDate(value.publicationDate),
+  };
+}
+
+export function validatePublicationDate(value: unknown) {
+  const publicationDate = textField(value, "Fecha de publicación", 10);
   if (
     !/^\d{4}-\d{2}-\d{2}$/.test(publicationDate) ||
     !Number.isFinite(Date.parse(publicationDate)) ||
     new Date(publicationDate).toISOString().slice(0, 10) !== publicationDate
   )
     throw new AppError("Fecha de publicación no válida.");
-  return { publicationType, publicationDate };
+  return publicationDate;
 }

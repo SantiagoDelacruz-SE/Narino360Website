@@ -4496,3 +4496,78 @@ td small {
   width: 16px;
   height: 16px;
 }
+
+.comm-posts .comm-image,
+.comm-posts video {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 6px 6px 0 0;
+  object-fit: contain;
+  background: #101d19;
+}
+.comm-posts .comm-image {
+  padding: 0;
+  border: 0;
+  cursor: zoom-in;
+  background: var(--surface, #f1f7f3);
+  position: relative;
+}
+.comm-image img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.comm-host {
+  display: block;
+  overflow-wrap: anywhere;
+  margin-top: 10px;
+  color: var(--muted);
+}
+.comm-posts .publication-date {
+  flex-wrap: wrap;
+}
+.comm-posts .publication-card footer .inline-actions {
+  margin-left: auto;
+}
+.comm-posts .empty-state {
+  border: 1px dashed var(--border);
+  border-radius: 10px;
+  background: var(--white);
+  gap: 8px;
+}
+.comm-posts .empty-state svg {
+  color: var(--green);
+}
+.comm-posts .empty-state h3 {
+  margin: 4px 0 0;
+}
+@media (max-width: 680px) {
+  .communication-tabs {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: stretch;
+    gap: 6px;
+  }
+  .communication-tabs .button {
+    flex-direction: column;
+    justify-content: flex-start;
+    font-size: 11px;
+    white-space: normal;
+    padding: 10px 3px;
+    gap: 6px;
+  }
+  .comm-posts .section-heading .inline-actions {
+    display: grid;
+    width: 100%;
+    grid-template-columns: repeat(auto-fit, minmax(138px, 1fr));
+    gap: 6px;
+  }
+  .comm-posts .section-heading .button {
+    white-space: normal;
+    padding: 8px;
+    font-size: 11px;
+    gap: 5px;
+  }
+}

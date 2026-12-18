@@ -1,6 +1,6 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { randomBytes, randomUUID } from "node:crypto";
@@ -151,6 +151,124 @@ after(async () => {
   }
   db?.db().close();
   rmSync(temp, { recursive: true, force: true });
+});
+
+test("Comunicaciones valida los enlaces, aísla las publicaciones y permite avanzar en los videos", async () => {
+  const endpoint = "/api/comunicaciones";
+  const url = "https://www.facebook.com/SubseSeguridadCiudadana/posts/123";
+  function form() {
+    const f = new FormData();
+    f.set("title", "Campaña de prevención");
+    f.set("publicationDate", "2026-10-01");
+    f.set("caption", "Prueba de comunicación");
+    return f;
+  }
+  const link = form();
+  link.set("url", url);
+  assert.equal((await request(endpoint, "POST", link, guest)).status, 403);
+  assert.equal(
+    (await request(endpoint, "POST", link, editor, "https://invalido.test"))
+      .status,
+    403,
+  );
+  for (const bad of [
+    "",
+    "javascript:alert(1)",
+    "http://example.org",
+    "https://a:b@example.org",
+  ]) {
+    const f = form();
+    f.set("url", bad);
+    assert.equal((await request(endpoint, "POST", f, editor)).status, 400);
+  }
+  const invalid = form();
+  invalid.set(
+    "file",
+    new Blob(["video inválido"], { type: "video/mp4" }),
+    "test.mp4",
+  );
+  assert.equal((await request(endpoint, "POST", invalid, editor)).status, 400);
+  const r = await request(endpoint, "POST", link, editor);
+  assert.equal(r.status, 201, await r.clone().text());
+  const { asset } = await r.json();
+  assert.equal(asset.url, url);
+  assert.equal(asset.kind, "comunicacion");
+  assert.equal(
+    (await request("/api/media/" + asset.id, "GET", undefined, guest)).status,
+    404,
+  );
+  const edit = {
+    title: "Nuevo título",
+    publicationDate: "2026-10-05",
+    url,
+    id: asset.id,
+  };
+  assert.equal((await request(endpoint, "PATCH", edit, guest)).status, 403);
+  assert.equal(
+    (await request(endpoint, "PATCH", { ...edit, url: "" }, editor)).status,
+    400,
+  );
+  assert.equal(
+    (
+      await request(
+        endpoint,
+        "PATCH",
+        { ...edit, publicationDate: "2026-02-30" },
+        editor,
+      )
+    ).status,
+    400,
+  );
+  assert.equal((await request(endpoint, "PATCH", edit, editor)).status, 200);
+  assert.equal(
+    (await request("/api/media", "DELETE", { id: asset.id }, editor)).status,
+    200,
+  );
+  for (const type of ["webm", "mp4"]) {
+    const video = form();
+    const bytes = readFileSync("tests/fixtures/green." + type);
+    video.set(
+      "file",
+      new Blob([new Uint8Array(bytes)], { type: "video/" + type }),
+      "video." + type,
+    );
+    video.set("uploadId", randomUUID());
+    const res = await request(endpoint, "POST", video, editor);
+    assert.equal(res.status, 201, await res.clone().text());
+    const { asset: a } = await res.json();
+    assert.equal(
+      (await (await request(endpoint, "POST", video, editor)).json()).asset.id,
+      a.id,
+    );
+    const path = "/api/media/" + a.id;
+    assert.equal((await request(path)).status, 401);
+    const get = (range: string) =>
+      fetch(origin + path, { headers: { cookie: guest, range } });
+    const part = await get("bytes=4-12");
+    assert.equal(part.status, 206);
+    assert.equal(
+      part.headers.get("content-range"),
+      "bytes 4-12/" + bytes.length,
+    );
+    assert.equal(part.headers.get("content-type"), "video/" + type);
+    assert.deepEqual(
+      Buffer.from(await part.arrayBuffer()),
+      bytes.subarray(4, 13),
+    );
+    assert.deepEqual(
+      Buffer.from(await (await get("bytes=-10")).arrayBuffer()),
+      bytes.subarray(-10),
+    );
+    assert.equal((await get("bytes=999999-")).status, 416);
+    assert.equal(
+      (await request(path + "?size=thumbnail", "GET", undefined, admin)).status,
+      400,
+    );
+    assert.equal(
+      (await request("/api/media", "DELETE", { id: a.id }, editor)).status,
+      200,
+    );
+  }
 });
 
 test("Noticias de X validan la fuente, conservan la referencia y evitan duplicados incluso en lote", async () => {

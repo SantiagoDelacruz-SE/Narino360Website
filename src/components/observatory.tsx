@@ -25,6 +25,7 @@ import {
   Menu,
   Plus,
   Presentation as PresentationIcon,
+  Newspaper,
   Search,
   Settings,
   Shield,
@@ -66,6 +67,7 @@ import type { PinRow } from "@/lib/pins";
 import PinImport from "./pin-import";
 import ActivityForm from "./activity-form";
 import MediaUpload from "./media-upload";
+import CommunicationPosts from "./communication-posts";
 import Presentation from "./presentation";
 import XNewsForm from "./x-news-form";
 import ComponentsHub from "./components-hub";
@@ -86,6 +88,15 @@ const navigation = [
     icon: PresentationIcon,
   },
   { id: "facebook", label: "Facebook", icon: ExternalLink },
+];
+const communicationTabs = [
+  { id: "evidencias", label: "Mural de evidencias", icon: Images },
+  {
+    id: "presentacion",
+    label: "Presentación estratégica",
+    icon: PresentationIcon,
+  },
+  { id: "publicaciones", label: "Publicaciones", icon: Newspaper },
 ];
 type Tab = (typeof navigation)[number]["id"] | "auditoria";
 type ModalState =
@@ -166,8 +177,7 @@ export default function Observatory({
       if (value === "comunicacion") value = "evidencias";
       if (
         (navigation.some((n) => n.id === value) && value !== "facebook") ||
-        value === "evidencias" ||
-        value === "presentacion" ||
+        communicationTabs.some((t) => t.id === value) ||
         (value === "auditoria" && user.role === "Administrador")
       )
         setTab(value);
@@ -240,7 +250,7 @@ export default function Observatory({
       totals.sharedResultCount +
       " actividades compartidas sin desglose municipal"
     : "";
-  const communication = tab === "evidencias" || tab === "presentacion";
+  const communication = communicationTabs.some((t) => t.id === tab);
   const activeTab = communication ? "comunicacion" : tab;
   const title =
     tab === "auditoria"
@@ -479,12 +489,15 @@ export default function Observatory({
               <p>
                 {tab === "resumen"
                   ? "Una mirada integral a la gestión, los resultados y el impacto en nuestro territorio."
-                  : "Información territorial para acompañar la gestión institucional."}
+                  : communication
+                    ? "Memoria visual y contenidos de la Subsecretaría de Seguridad Ciudadana."
+                    : "Información territorial para acompañar la gestión institucional."}
               </p>
             </div>
             <div
               className="heading-actions"
               hidden={
+                tab === "publicaciones" ||
                 tab === "observatorio" ||
                 tab === "componentes" ||
                 tab === "fonset"
@@ -513,30 +526,21 @@ export default function Observatory({
           </div>
           {communication && (
             <div
-              className="workspace-tools"
+              className="workspace-tools communication-tabs"
               role="group"
               aria-label="Comunicación estratégica"
             >
-              <button
-                className={
-                  "button " + (tab === "evidencias" ? "primary" : "secondary")
-                }
-                aria-pressed={tab === "evidencias"}
-                onClick={() => navigate("evidencias")}
-              >
-                <Images size={17} />
-                Mural de evidencias
-              </button>
-              <button
-                className={
-                  "button " + (tab === "presentacion" ? "primary" : "secondary")
-                }
-                aria-pressed={tab === "presentacion"}
-                onClick={() => navigate("presentacion")}
-              >
-                <PresentationIcon size={17} />
-                Presentación estratégica
-              </button>
+              {communicationTabs.map(({ id, label, icon: Icon }) => (
+                <button
+                  key={id}
+                  className={"button " + (tab === id ? "primary" : "secondary")}
+                  aria-pressed={tab === id}
+                  onClick={() => navigate(id)}
+                >
+                  <Icon size={17} />
+                  {label}
+                </button>
+              ))}
             </div>
           )}
           {sessionExpired && (
@@ -572,7 +576,8 @@ export default function Observatory({
               </button>
             </div>
           )}
-          {tab !== "presentacion" &&
+          {tab !== "publicaciones" &&
+            tab !== "presentacion" &&
             tab !== "auditoria" &&
             tab !== "observatorio" &&
             tab !== "componentes" &&
@@ -661,7 +666,8 @@ export default function Observatory({
                 </button>
               </section>
             )}
-          {tab !== "observatorio" &&
+          {tab !== "publicaciones" &&
+            tab !== "observatorio" &&
             tab !== "componentes" &&
             tab !== "fonset" &&
             since &&
@@ -1216,6 +1222,16 @@ export default function Observatory({
               </section>
             </>
           )}
+          {tab === "publicaciones" && (
+            <CommunicationPosts
+              assets={assets}
+              canEdit={canEdit}
+              onImage={(asset) => setModal({ type: "image", asset })}
+              onDelete={deleteAsset}
+              onRefresh={refresh}
+              onFacebook={() => navigate("facebook")}
+            />
+          )}
           {tab === "presentacion" && (
             <Presentation
               slides={assets.filter((a) => a.kind === "diapositiva")}
@@ -1430,7 +1446,13 @@ export default function Observatory({
     </PublicationContext>
   );
   async function deleteAsset(a: Asset) {
-    if (!confirm("¿Eliminar este archivo? Esta acción no se puede deshacer."))
+    if (
+      !confirm(
+        a.kind === "comunicacion"
+          ? "¿Eliminar la publicación «" + a.title + "» de Nariño 360?"
+          : "¿Eliminar este archivo? Esta acción no se puede deshacer.",
+      )
+    )
       return;
     try {
       await api("/api/media", {
@@ -1438,7 +1460,11 @@ export default function Observatory({
         body: JSON.stringify({ id: a.id }),
       });
       await refresh();
-      setToast("Archivo eliminado.");
+      setToast(
+        a.kind === "comunicacion"
+          ? "Publicación eliminada."
+          : "Archivo eliminado.",
+      );
     } catch (e) {
       setError((e as Error).message);
     }

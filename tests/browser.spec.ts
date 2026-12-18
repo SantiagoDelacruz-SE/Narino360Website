@@ -3109,3 +3109,120 @@ test("Vista general concilia jornadas e informe sin crear acciones en el mapa", 
   await expect(kpi("Personas beneficiadas")).toHaveCount(0);
   await expect(page.locator(".map-record")).toHaveCount(0);
 });
+
+test("Publicaciones de Comunicación estratégica muestra imágenes, videos y enlaces sin mezclarlos con evidencias", async ({
+  page,
+}, testInfo) => {
+  await page.goto("/acceso");
+  await page.getByLabel("Usuario", { exact: true }).fill("admin-prueba");
+  await page
+    .getByLabel("Contraseña", { exact: true })
+    .fill("Clave-Solo-Pruebas-2026");
+  await page.getByRole("button", { name: "Ingresar al observatorio" }).click();
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true });
+  await button("Comunicación estratégica").click();
+  await button("Publicaciones").click();
+  await expect(page).toHaveURL(/#publicaciones$/);
+  await expect(button("Publicaciones")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByText("Aún no hay publicaciones")).toBeVisible();
+  const source = "https://www.facebook.com/SubseSeguridadCiudadana/posts/123";
+  const dlg = page.getByRole("dialog");
+  const png = await sharp({
+    create: { width: 320, height: 180, channels: 3, background: "#10a13b" },
+  })
+    .png()
+    .toBuffer();
+  for (const type of ["Enlace", "Imagen", "Video"]) {
+    await button("Nueva publicación").click();
+    await dlg
+      .getByLabel("Título", { exact: true })
+      .fill("Comunicaciones " + type);
+    await dlg.getByLabel("Fecha de publicación").fill("2026-12-17");
+    if (type === "Enlace")
+      await dlg.getByLabel("Enlace a la publicación").fill(source);
+    else
+      await dlg
+        .locator("input[type=file]")
+        .setInputFiles(
+          type === "Imagen"
+            ? { name: "afiche.png", mimeType: "image/png", buffer: png }
+            : "tests/fixtures/green.webm",
+        );
+    await button("Publicar").click();
+    await expect(dlg).toHaveCount(0);
+  }
+  await page.reload();
+  const cards = page.locator(".comm-posts .publication-card");
+  await expect(cards).toHaveCount(3);
+  await expect(
+    page.getByRole("link", { name: "Ver en Facebook" }),
+  ).toHaveAttribute("href", source);
+  await button("Ampliar Comunicaciones Imagen").click();
+  await expect(dlg.getByRole("img")).toBeVisible();
+  await button("Cerrar").click();
+  const player = page.locator(".comm-posts video");
+  await expect
+    .poll(() => player.evaluate((video: HTMLVideoElement) => video.videoWidth))
+    .toBe(160);
+  await player.evaluate(async (video: HTMLVideoElement) => {
+    video.muted = true;
+    await video.play();
+  });
+  await expect
+    .poll(() => player.evaluate((video: HTMLVideoElement) => video.currentTime))
+    .toBeGreaterThan(0);
+  await button("Editar Comunicaciones Enlace").click();
+  await dlg
+    .getByLabel("Título", { exact: true })
+    .fill("Comunicaciones Campaña");
+  await button("Guardar cambios").click();
+  await expect(page.getByText("Comunicaciones Campaña")).toBeVisible();
+  await page.getByLabel("Buscar publicación").fill("campana");
+  await expect(cards).toHaveCount(1);
+  await button("Restablecer").click();
+  await page
+    .getByRole("combobox", { name: "Formato", exact: true })
+    .selectOption("Imagen");
+  await expect(cards).toHaveCount(1);
+  await button("Restablecer").click();
+  await button("Mural de evidencias").click();
+  await expect(page.getByText("Comunicaciones Imagen")).toHaveCount(0);
+  await button("Publicaciones").click();
+  await page.setViewportSize({ width: 390, height: 820 });
+  await expect(cards).toHaveCount(3);
+  await expect
+    .poll(() =>
+      page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+    )
+    .toBe(true);
+  await expect
+    .poll(() =>
+      page
+        .locator(".sidebar")
+        .evaluate((el) => el.getBoundingClientRect().right),
+    )
+    .toBeLessThanOrEqual(0);
+  await page.screenshot({
+    path: testInfo.outputPath("comunicacion.png"),
+    fullPage: true,
+  });
+  page.once("dialog", (d) => d.accept());
+  await button("Eliminar Comunicaciones Imagen").click();
+  await expect(cards).toHaveCount(2);
+  const r = await page.request.post("/api/auth", {
+    headers: { origin: new URL(page.url()).origin },
+    data: {
+      action: "guest",
+      firstName: "Lectura",
+      lastName: "Medios",
+      entity: "Prueba",
+      position: "Consulta",
+    },
+  });
+  expect(r.status()).toBe(200);
+  await page.reload();
+  await expect(cards).toHaveCount(2);
+  await expect(button("Nueva publicación")).toHaveCount(0);
+  await expect(page.locator(".comm-posts .publication-delete")).toHaveCount(0);
+});

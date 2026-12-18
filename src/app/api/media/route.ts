@@ -338,12 +338,13 @@ export async function DELETE(request: Request) {
         409,
       );
     writeAssets(items.filter((a) => a.id !== asset.id));
-    await imageTask(async () => {
-      if (existsSync(assetPath(asset.filename)))
-        unlinkSync(assetPath(asset.filename));
-      const preview = thumbnailPath(asset.filename);
-      if (existsSync(preview)) unlinkSync(preview);
-    });
+    if (asset.filename)
+      await imageTask(async () => {
+        if (existsSync(assetPath(asset.filename)))
+          unlinkSync(assetPath(asset.filename));
+        const preview = thumbnailPath(asset.filename);
+        if (existsSync(preview)) unlinkSync(preview);
+      });
     audit(actor(user), user.role, "archivo.eliminado", asset.id);
     return NextResponse.json({ ok: true });
   } catch (e) {

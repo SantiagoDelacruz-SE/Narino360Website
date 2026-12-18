@@ -4,6 +4,7 @@ import { Readable } from "node:stream";
 import { readAssets, assetPath } from "@/lib/media";
 import { ensureThumbnail } from "@/lib/images";
 import { identity, errorResponse } from "@/lib/http";
+import { publicationFormat } from "@/lib/communications";
 import { AppError } from "@/lib/domain";
 export const runtime = "nodejs";
 export async function GET(
@@ -14,13 +15,15 @@ export async function GET(
     await identity();
     const { id } = await context.params;
     const asset = readAssets().find((a) => a.id === id);
-    if (!asset) throw new AppError("Archivo no encontrado.", 404);
+    if (!asset?.filename) throw new AppError("Archivo no encontrado.", 404);
     const variant = new URL(request.url).searchParams.get("size");
     if (variant && variant !== "thumbnail")
       throw new AppError("Tamaño de imagen no válido.");
     const isPdf = asset.kind === "documento" || asset.kind === "publicacion";
-    if (variant && isPdf)
-      throw new AppError("Este documento no tiene miniatura.");
+    const video =
+      asset.kind === "comunicacion" && publicationFormat(asset) === "Video";
+    if (variant && (isPdf || video))
+      throw new AppError("Este archivo no tiene miniatura.");
     const filename = variant
       ? await ensureThumbnail(asset.filename)
       : assetPath(asset.filename);
@@ -56,10 +59,43 @@ export async function GET(
         await file.close();
         return new NextResponse(null, { status: 304, headers });
       }
+      let range;
+      if (video) {
+        headers["Content-Type"] = asset.filename.endsWith(".mp4")
+          ? "video/mp4"
+          : "video/webm";
+        headers["Accept-Ranges"] = "bytes";
+        const requested = request.headers.get("range");
+        if (
+          requested &&
+          (!request.headers.has("if-range") ||
+            request.headers.get("if-range") === etag)
+        ) {
+          const parts = /^bytes=(\d*)-(\d*)$/.exec(requested);
+          const start = parts?.[1]
+            ? Number(parts[1])
+            : Math.max(0, info.size - Number(parts?.[2]));
+          const end =
+            parts?.[1] && parts[2]
+              ? Math.min(Number(parts[2]), info.size - 1)
+              : info.size - 1;
+          if (!parts || start > end || start >= info.size) {
+            await file.close();
+            return new Response(null, {
+              status: 416,
+              headers: { "Content-Range": "bytes */" + info.size },
+            });
+          }
+          range = { start, end };
+          headers["Content-Range"] =
+            "bytes " + start + "-" + end + "/" + info.size;
+          headers["Content-Length"] = String(end - start + 1);
+        }
+      }
       const stream = Readable.toWeb(
-        file.createReadStream({ autoClose: true }),
+        file.createReadStream({ autoClose: true, ...range }),
       ) as ReadableStream<Uint8Array>;
-      return new NextResponse(stream, { headers });
+      return new NextResponse(stream, { headers, status: range ? 206 : 200 });
     } catch (e) {
       await file.close().catch(() => {});
       throw e;
