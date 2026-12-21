@@ -1,7 +1,12 @@
 import { NextResponse } from "next/server";
 import { open } from "node:fs/promises";
 import { Readable } from "node:stream";
-import { readAssets, assetPath } from "@/lib/media";
+import {
+  readAssets,
+  assetPath,
+  canViewAsset,
+  isObservatoryMap,
+} from "@/lib/media";
 import { ensureThumbnail } from "@/lib/images";
 import { identity, errorResponse } from "@/lib/http";
 import { publicationFormat } from "@/lib/communications";
@@ -12,10 +17,12 @@ export async function GET(
   context: { params: Promise<{ id: string }> },
 ) {
   try {
-    await identity();
+    const user = await identity();
     const { id } = await context.params;
     const asset = readAssets().find((a) => a.id === id);
     if (!asset?.filename) throw new AppError("Archivo no encontrado.", 404);
+    if (!canViewAsset(user.role, asset))
+      throw new AppError("Acceso restringido.", 403);
     const variant = new URL(request.url).searchParams.get("size");
     if (variant && variant !== "thumbnail")
       throw new AppError("Tamaño de imagen no válido.");
@@ -43,7 +50,9 @@ export async function GET(
       const headers: Record<string, string> = {
         "Content-Type": isPdf ? "application/pdf" : "image/webp",
         "Content-Length": String(info.size),
-        "Cache-Control": "private, no-cache",
+        "Cache-Control": isObservatoryMap(asset)
+          ? "private, no-store"
+          : "private, no-cache",
         Vary: "Cookie",
         ETag: etag,
         "X-Content-Type-Options": "nosniff",

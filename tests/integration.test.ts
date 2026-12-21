@@ -388,8 +388,95 @@ test("El mapa de influencia es una imagen privada independiente de jornadas y di
   assert.equal((await retry.json()).asset.id, asset.id);
   const url = "/api/media/" + asset.id;
   assert.equal((await request(url)).status, 401);
-  const image = await request(url, "GET", undefined, guest);
+  const image = await request(url, "GET", undefined, admin);
   assert.equal(image.status, 200);
+  assert.match(image.headers.get("cache-control") || "", /no-store/);
+  const restricted = [guest, editor];
+  const allowed = [admin];
+  for (const [index, role] of [
+    "Consulta",
+    "Observatorio",
+    "Lector de Observatorio",
+  ].entries()) {
+    const username = "visor-mapa-" + index;
+    assert.equal(
+      (
+        await request(
+          "/api/usuarios",
+          "POST",
+          { username, role, name: "Mapa", password },
+          admin,
+        )
+      ).status,
+      201,
+    );
+    (index === 0 ? restricted : allowed).push(await login(username));
+  }
+  data.set("kind", "diapositiva");
+  async function slide(title: string) {
+    data.set("title", title);
+    data.set("uploadId", randomUUID());
+    const r = await request("/api/media", "POST", data, admin);
+    assert.equal(r.status, 201);
+    return (await r.json()).asset.id as string;
+  }
+  const first = await slide("Inicio");
+  const original = await slide("Nariño 360 · Diciembre de 2026 · 22");
+  const last = await slide("Cierre");
+  for (const token of [...restricted, ...allowed]) {
+    const authorized = allowed.includes(token);
+    const catalog = await (
+      await request("/api/media", "GET", undefined, token)
+    ).text();
+    const home = await (await request("/", "GET", undefined, token)).text();
+    for (const body of [catalog, home]) {
+      assert(body.includes(first));
+      assert.equal(body.includes(asset.id), authorized);
+      assert.equal(body.includes(original), authorized);
+    }
+    for (const id of [asset.id, original]) {
+      for (const query of ["", "?size=thumbnail"]) {
+        const r = await request(
+          "/api/media/" + id + query,
+          "GET",
+          undefined,
+          token,
+        );
+        assert.equal(r.status, authorized ? 200 : 403);
+      }
+    }
+    assert.equal(
+      (await request("/api/media/" + first, "GET", undefined, token)).status,
+      200,
+    );
+  }
+  const cached = await fetch(origin + url, {
+    headers: { cookie: guest, "If-None-Match": image.headers.get("etag")! },
+  });
+  assert.equal(cached.status, 403);
+  assert.equal(
+    (await request("/api/media", "DELETE", { id: original }, editor)).status,
+    403,
+  );
+  assert.equal(
+    (await request("/api/media", "PUT", { order: [last, first] }, editor))
+      .status,
+    200,
+  );
+  const { assets } = await (
+    await request("/api/media", "GET", undefined, admin)
+  ).json();
+  assert.deepEqual(
+    assets
+      .filter((a: { kind: string }) => a.kind === "diapositiva")
+      .map((a: { id: string }) => a.id),
+    [last, original, first],
+  );
+  for (const id of [first, original, last])
+    assert.equal(
+      (await request("/api/media", "DELETE", { id }, admin)).status,
+      200,
+    );
   assert.deepEqual(
     await sharp(Buffer.from(await image.arrayBuffer()))
       .raw()
@@ -1369,7 +1456,7 @@ test("El catálogo conserva el asunto temático, las fuentes y los títulos de o
   ];
   try {
     writeAssets(items);
-    const { assets } = publicationCatalog();
+    const { assets } = publicationCatalog("Administrador");
     assert.equal(assets[0].title, "Boletín diario - 05/03/2026");
     assert.deepEqual(assets.slice(1), readAssets().slice(1));
     assert.equal(readAssets()[0].title, daily.title);

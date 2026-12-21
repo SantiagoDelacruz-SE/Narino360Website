@@ -13,6 +13,8 @@ import {
   bulletinTitle,
   PUBLICATION_TYPES,
   currentComponent,
+  canViewRestrictedObservatory,
+  type Role,
   type Asset,
 } from "./domain";
 export const mediaDir = path.join(dataDir, "media");
@@ -31,9 +33,23 @@ export function readCatalog(): { assets: Asset[]; sections: string[] } {
   }
   return catalog;
 }
+// The December deck also contains the map. Identify that slide by its
+// original catalog title, never by its position in the reorderable carousel.
+export function isObservatoryMap(asset: { kind: string; title: string }) {
+  return (
+    asset.kind === "mapa-influencia" ||
+    (asset.kind === "diapositiva" &&
+      asset.title === "Nariño 360 · Diciembre de 2026 · 22")
+  );
+}
+export function canViewAsset(role: Role, asset: Asset) {
+  return !isObservatoryMap(asset) || canViewRestrictedObservatory(role);
+}
+
 // Project legacy titles on read. Unrelated saves leave their metadata untouched.
-export function publicationCatalog() {
+export function publicationCatalog(role: Role) {
   const catalog = readCatalog();
+  catalog.assets = catalog.assets.filter((asset) => canViewAsset(role, asset));
   const linked = catalog.assets.some(
     (a) => a.kind === "publicacion" && !a.program && a.activityId,
   )

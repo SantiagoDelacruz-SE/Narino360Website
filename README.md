@@ -133,9 +133,10 @@ si el período incluye meses parciales.
   recargar. El enlace antiguo `#territorio` abre Vista general y `#observatorio`
   abre los documentos del componente Observatorio cuando los hay. Su pestaña **Mapa de calor**
   muestra la cartografía de influencia de grupos armados de la presentación
-  de diciembre de 2026 (página 22), con sus convenciones y zoom. La imagen se
-  consulta con sesión activa, independientemente de las jornadas y de la
-  presentación vigente. La vista general mantiene la recurrencia de acciones.
+  de diciembre de 2026 (página 22), con sus convenciones y zoom. Solo Administrador, Observatorio y
+  Lector de Observatorio pueden consultar este mapa y la diapositiva original
+  de diciembre. La restricción abarca la página inicial, el catálogo, las
+  miniaturas y los enlaces directos. La vista general mantiene la recurrencia de acciones.
 - Los resúmenes omiten las tarjetas con valor cero. **Documentos** aparece al
   guardar el primer PDF y **Entregas e impactos** al guardar el primer informe.
   Un editor puede iniciar ambas operaciones desde **Resumen → Más opciones**.

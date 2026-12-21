@@ -3285,9 +3285,44 @@ test("Publicaciones de Comunicación estratégica muestra imágenes, videos y en
   await expect(page.locator(".comm-posts .publication-delete")).toHaveCount(0);
 });
 
-test("Delitos permanece oculto a invitados y solo administración importa", async ({
+test("Mapa y Delitos solo están disponibles para los roles autorizados", async ({
   page,
+  request,
 }) => {
+  const headers = { origin: "http://127.0.0.1:3139" };
+  const setup = await request.post("/api/auth", {
+    headers,
+    data: {
+      action: "login",
+      username: "admin-prueba",
+      password: "Clave-Solo-Pruebas-2026",
+    },
+  });
+  expect(setup.ok()).toBe(true);
+  const map = await request.post("/api/media", {
+    headers,
+    multipart: {
+      kind: "mapa-influencia",
+      program: "Observatorio",
+      title: "Referencia reservada",
+      file: {
+        name: "mapa.png",
+        mimeType: "image/png",
+        buffer: await sharp({
+          create: {
+            width: 100,
+            height: 100,
+            channels: 3,
+            background: "#234876",
+          },
+        })
+          .png()
+          .toBuffer(),
+      },
+    },
+  });
+  expect(map.status()).toBe(201);
+  const mapTab = page.getByRole("tab", { name: "Mapa de calor" });
   await page.goto("/acceso");
   await page.getByRole("button", { name: "Invitado", exact: true }).click();
   await page.getByLabel("Nombre", { exact: true }).fill("Ana");
@@ -3303,8 +3338,7 @@ test("Delitos permanece oculto a invitados y solo administración importa", asyn
     .click();
   await expect(page.getByRole("tab", { name: "Resumen" })).toBeVisible();
   await expect(page.getByRole("tab", { name: "Delitos" })).toHaveCount(0);
-  const origin = "http://127.0.0.1:3139";
-  const headers = { origin };
+  await expect(mapTab).toHaveCount(0);
   const login = async (username: string) => {
     const result = await page.request.post("/api/auth", {
       headers,
@@ -3385,9 +3419,14 @@ test("Delitos permanece oculto a invitados y solo administración importa", asyn
     await expect(page.getByRole("tab", { name: "Resumen" })).toBeVisible();
     const tab = page.getByRole("tab", { name: "Delitos" });
     if (i < 2) {
+      await expect(mapTab).toHaveCount(0);
       await expect(tab).toHaveCount(0);
       continue;
     }
+    await mapTab.click();
+    await expect(
+      page.getByRole("heading", { name: "Referencia reservada" }),
+    ).toBeVisible();
     await tab.click();
     await expect(total).toHaveText("18");
     await expect(

@@ -81,7 +81,11 @@ ni quitar el rol al último administrador activo.
 - Vista general abre el mapa de acciones con anillos y totales sobre OpenStreetMap.
   Al seleccionar **Mapa de calor** aparecen las imágenes satelitales de Esri.
   Verifica que **Observatorio → Mapa de calor** muestre el mapa de grupos armados,
-  sus convenciones y el control de zoom cuando la lámina esté cargada.
+  sus convenciones y el control de zoom para los roles con acceso a Delitos.
+  Con Invitado, Consulta y Editor comprueba que no aparezcan la pestaña ni
+  la diapositiva «Nariño 360 · Diciembre de 2026 · 22» y que los archivos
+  directos y sus miniaturas respondan con HTTP 403. Al renovar la presentación,
+  revisa que no se incluya otra copia del mapa entre las láminas generales.
   Los contadores incluyen las mesas de trabajo entre las actividades y
   distinguen los operativos. FONSET permite registrar proyectos con
   nombre, objetivo, costo en COP y estado; al recargar se conservan los datos.

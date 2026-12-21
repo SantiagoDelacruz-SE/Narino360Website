@@ -5,6 +5,8 @@ import sharp from "sharp";
 import { imageTask, previewBuffer, thumbnailPath } from "@/lib/images";
 import {
   publicationCatalog,
+  canViewAsset,
+  isObservatoryMap,
   readCatalog,
   readAssets,
   writeAssets,
@@ -36,8 +38,8 @@ import {
 export const runtime = "nodejs";
 export async function GET() {
   try {
-    await identity();
-    return NextResponse.json(publicationCatalog());
+    const user = await identity();
+    return NextResponse.json(publicationCatalog(user.role));
   } catch (e) {
     return errorResponse(e);
   }
@@ -125,6 +127,8 @@ export async function POST(request: Request) {
       const asset = uploadId
         ? readAssets().find((item) => item.uploadId === uploadId)
         : undefined;
+      if (asset && !canViewAsset(user.role, asset))
+        throw new AppError("Acceso restringido.", 403);
       if (asset && asset.kind !== kind)
         throw new AppError("El identificador corresponde a otra carga.", 409);
       return asset;
@@ -198,6 +202,11 @@ export async function POST(request: Request) {
         metadata.publicationType,
         metadata.publicationDate,
       ) ?? textField(data.get("title"), "Título", 200);
+    if (isObservatoryMap({ kind, title }) && user.role !== "Administrador")
+      throw new AppError(
+        "Solo administración puede cargar el mapa del Observatorio.",
+        403,
+      );
     trace("received", { kind, bytes: file.size });
     const id = randomUUID(),
       buffer = Buffer.from(await file.arrayBuffer());
@@ -319,7 +328,9 @@ export async function PUT(request: Request) {
     const value = await body(request);
     const items = readAssets();
     if (!Array.isArray(value.order)) throw new AppError("Orden no válido.");
-    const slides = items.filter((a) => a.kind === "diapositiva");
+    const visibleSlide = (a: Asset) =>
+      a.kind === "diapositiva" && canViewAsset(user.role, a);
+    const slides = items.filter(visibleSlide);
     if (
       value.order.length !== slides.length ||
       new Set(value.order).size !== slides.length ||
@@ -328,10 +339,14 @@ export async function PUT(request: Request) {
       throw new AppError(
         "La lista de diapositivas cambió. Actualiza e intenta de nuevo.",
       );
-    writeAssets([
-      ...items.filter((a) => a.kind !== "diapositiva"),
-      ...value.order.map((id: string) => slides.find((s) => s.id === id)!),
-    ]);
+    // An editor only sends the visible IDs. Keep restricted slides in their slots.
+    const byId = new Map(slides.map((slide) => [slide.id, slide]));
+    let index = 0;
+    writeAssets(
+      items.map((item) =>
+        visibleSlide(item) ? byId.get(value.order[index++])! : item,
+      ),
+    );
     audit(actor(user), user.role, "diapositivas.ordenadas");
     return NextResponse.json({ ok: true });
   } catch (e) {
@@ -346,7 +361,7 @@ export async function DELETE(request: Request) {
     const items = readAssets(),
       asset = items.find((a) => a.id === value.id);
     if (!asset) throw new AppError("Archivo no encontrado.", 404);
-    if (asset.kind === "mapa-influencia" && user.role !== "Administrador")
+    if (isObservatoryMap(asset) && user.role !== "Administrador")
       throw new AppError(
         "Solo administración puede eliminar el mapa del Observatorio.",
         403,

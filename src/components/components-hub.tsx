@@ -55,7 +55,7 @@ export default function ComponentsHub({
   assets,
   canEdit,
   isAdmin,
-  crimesAllowed,
+  restrictedObservatoryAllowed,
   initialImpacts,
   impactComponents,
   onImpactReports,
@@ -73,7 +73,7 @@ export default function ComponentsHub({
   assets: Asset[];
   canEdit: boolean;
   isAdmin: boolean;
-  crimesAllowed: boolean;
+  restrictedObservatoryAllowed: boolean;
   initialImpacts: boolean;
   impactComponents: Component[];
   onImpactReports: (reports: ImpactReport[]) => void;
@@ -153,7 +153,9 @@ export default function ComponentsHub({
                 <h3>{name}</h3>
                 <p>
                   {name === "Observatorio"
-                    ? "Boletines, investigación y mapa de influencia de grupos armados."
+                    ? restrictedObservatoryAllowed
+                      ? "Boletines, investigación y mapa de influencia de grupos armados."
+                      : "Boletines e investigación del Observatorio."
                     : name === "Banco de Alimentos"
                       ? "Atención comunitaria y seguridad alimentaria."
                       : name === "Cultivos para la Paz"
@@ -211,9 +213,11 @@ export default function ComponentsHub({
   if (hasReports) sections.push("Entregas e impactos");
   const influenceMap =
     component === "Observatorio" &&
+    restrictedObservatoryAllowed &&
     documents.findLast((asset) => asset.kind === "mapa-influencia");
   if (influenceMap) sections.push("Mapa de calor");
-  if (component === "Observatorio" && crimesAllowed) sections.push("Delitos");
+  if (component === "Observatorio" && restrictedObservatoryAllowed)
+    sections.push("Delitos");
   const summary = [
     {
       name: "Actividades y ferias",
@@ -309,7 +313,7 @@ export default function ComponentsHub({
           </button>
         )}
         {section === "Delitos" &&
-        crimesAllowed &&
+        restrictedObservatoryAllowed &&
         component === "Observatorio" ? (
           <CrimeDashboard admin={isAdmin} />
         ) : section === "Mapa de calor" && influenceMap ? (

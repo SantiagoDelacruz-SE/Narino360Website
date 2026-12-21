@@ -15,14 +15,10 @@ const config: NextConfig = {
         ],
       },
       {
-        source: "/api/:path*",
+        // The authenticated media handler selects no-store for restricted maps
+        // and private revalidation for other files. Do not override its header.
+        source: "/api/((?!media/[^/]+$).*)",
         headers: [{ key: "Cache-Control", value: "private, no-store" }],
-      },
-      {
-        // File handlers authenticate every request, including ETag validation.
-        // Keep JSON APIs uncached while allowing private file revalidation.
-        source: "/api/media/:id",
-        headers: [{ key: "Cache-Control", value: "private, no-cache" }],
       },
     ];
   },

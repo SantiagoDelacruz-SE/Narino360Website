@@ -1,4 +1,4 @@
-import { AppError, canViewCrimes } from "@/lib/domain";
+import { AppError, canViewRestrictedObservatory } from "@/lib/domain";
 import { actor, body, errorResponse, identity, sameOrigin } from "@/lib/http";
 import { audit, db } from "@/lib/db";
 import {
@@ -22,7 +22,7 @@ function current() {
 export async function GET(request: Request) {
   try {
     const user = await identity();
-    if (!canViewCrimes(user.role))
+    if (!canViewRestrictedObservatory(user.role))
       throw new AppError("Acceso restringido.", 403);
     const params = new URL(request.url).searchParams;
     const filters: Filters = {};

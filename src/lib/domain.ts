@@ -117,7 +117,7 @@ export type Role = AccountRole | "Invitado";
 export function isAccountRole(value: unknown): value is AccountRole {
   return ACCOUNT_ROLES.some((role) => role === value);
 }
-export function canViewCrimes(role: Role) {
+export function canViewRestrictedObservatory(role: Role) {
   return (
     role === "Administrador" ||
     role === "Observatorio" ||

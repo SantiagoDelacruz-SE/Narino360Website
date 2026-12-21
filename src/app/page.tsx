@@ -9,7 +9,7 @@ export const runtime = "nodejs";
 export default async function Home() {
   const user = sessionIdentity((await cookies()).get(COOKIE)?.value);
   if (!user) redirect("/acceso");
-  const catalog = publicationCatalog();
+  const catalog = publicationCatalog(user.role);
   return (
     <Observatory
       user={user}

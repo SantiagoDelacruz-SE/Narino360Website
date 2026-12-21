@@ -54,7 +54,7 @@ import {
   INSTITUTIONAL_TOTALS,
   normalize,
   canEditContent,
-  canViewCrimes,
+  canViewRestrictedObservatory,
   ACCOUNT_ROLES,
   type AccountRole,
   type Activity,
@@ -1253,7 +1253,9 @@ export default function Observatory({
               assets={assets}
               canEdit={canEdit}
               isAdmin={user.role === "Administrador"}
-              crimesAllowed={canViewCrimes(user.role)}
+              restrictedObservatoryAllowed={canViewRestrictedObservatory(
+                user.role,
+              )}
               impactComponents={[
                 ...new Set(impactReports.map((r) => r.component)),
               ]}
