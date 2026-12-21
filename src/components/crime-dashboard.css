@@ -1,0 +1,344 @@
+.crime-dashboard {
+  --navy: #103d61;
+  --mid: #146594;
+  --stroke: #d9e5ef;
+  --paper: #fff;
+  background: #f2f6fa;
+  color: var(--navy);
+  padding: 18px;
+  border: 1px solid var(--stroke);
+  border-radius: 14px;
+  container-type: inline-size;
+  font-variant-numeric: tabular-nums;
+}
+.crime-dashboard header,
+.crime-dashboard h3,
+.crime-dashboard header small {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.crime-dashboard header {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+.crime-dashboard header small {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--mid);
+}
+.crime-dashboard h2 {
+  font-size: 23px;
+  letter-spacing: -0.5px;
+  margin: 6px 0;
+}
+.crime-dashboard header p,
+.crime-dashboard h3 {
+  margin: 0;
+}
+.crime-dashboard header p {
+  font-size: 13px;
+  color: #455c73;
+}
+.crime-dashboard h3 {
+  font-size: 14px;
+  line-height: 1.3;
+  margin-bottom: 12px;
+}
+.crime-layout,
+.crime-grid,
+.crime-content,
+.crime-kpis,
+.crime-shares {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.crime-layout {
+  grid-template-columns: 198px minmax(0, 1fr);
+  align-items: start;
+}
+.crime-panel {
+  background: var(--paper);
+  border: 1px solid var(--stroke);
+  border-radius: 10px;
+  box-shadow: 0 3px 8px #173c5510;
+  padding: 14px;
+  min-width: 0;
+}
+.crime-filters {
+  display: grid;
+  gap: 13px;
+}
+.crime-filters h3 {
+  margin: 0 0 3px;
+}
+.crime-filters label {
+  min-width: 0;
+  display: grid;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: bold;
+}
+.crime-filters select,
+.crime-filters input {
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
+  border: 1px solid #c4d4e5;
+  border-radius: 6px;
+  font:
+    normal 12px Arial,
+    sans-serif;
+  color: var(--navy);
+  padding: 8px 6px;
+  background: white;
+  height: 37px;
+}
+.crime-filters .button {
+  background: #104975;
+  color: white;
+  margin-top: 4px;
+}
+.crime-filters small,
+.crime-trend small,
+.crime-map small {
+  font-size: 11px;
+  line-height: 1.5;
+  color: #4b6378;
+}
+.crime-kpis {
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+}
+.crime-kpis div {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 7px;
+  background: #deecfa;
+  border-radius: 10px;
+  padding: 14px;
+}
+.crime-kpis div:first-child {
+  background: #075c91;
+  color: white;
+}
+.crime-kpis span {
+  font-weight: 600;
+  font-size: 12px;
+}
+.crime-kpis strong {
+  font-size: clamp(22px, 2.3cqw, 31px);
+  letter-spacing: -0.03em;
+}
+.crime-grid {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr) minmax(0, 1fr);
+}
+.crime-map {
+  display: flex;
+  flex-direction: column;
+}
+.crime-map svg {
+  display: block;
+  width: 100%;
+  min-height: 180px;
+  max-height: 285px;
+  flex: 1;
+}
+.crime-map path {
+  cursor: pointer;
+}
+.crime-map path:hover,
+.crime-map path:focus-visible {
+  fill: #ecab42;
+  outline: none;
+}
+.crime-map-label {
+  font-size: 12px;
+  text-align: center;
+  font-weight: 600;
+  margin: 7px 0;
+}
+.crime-legend {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
+  margin: 5px 0;
+  font-size: 10px;
+}
+.crime-legend span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.crime-legend i,
+.crime-share i {
+  display: block;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+}
+.crime-bars > div {
+  overflow-y: auto;
+  max-height: 336px;
+  scrollbar-width: thin;
+}
+.crime-bars button,
+.crime-share button {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 7px;
+  min-height: 28px;
+  text-align: left;
+  color: var(--navy);
+  font-size: 12px;
+  padding: 4px 2px;
+  background: none;
+  border: none;
+  line-height: 1.28;
+}
+.crime-bars button:hover,
+.crime-share button:hover {
+  background: #eef7ff;
+}
+.crime-bars button span {
+  width: 42%;
+  overflow-wrap: anywhere;
+}
+.crime-bars i {
+  flex: 1;
+  min-width: 12px;
+  background: #f2f6fa;
+}
+.crime-bars b {
+  display: block;
+  background: #478abc;
+  height: 11px;
+  min-width: 2px;
+  border-radius: 0 2px 2px 0;
+}
+.crime-bars button:first-child b {
+  background: var(--mid);
+}
+.crime-trend {
+  grid-column: span 2;
+}
+.crime-trend > div {
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.crime-trend svg {
+  width: 100%;
+  display: block;
+}
+.crime-shares {
+  grid-column: 1/-1;
+  grid-template-columns: 1fr 1fr;
+  gap: 28px;
+}
+.crime-strip {
+  display: flex;
+  height: 15px;
+  border-radius: 4px;
+  overflow: hidden;
+  margin-bottom: 7px;
+}
+.crime-share strong {
+  margin-left: auto;
+}
+.crime-share button span {
+  min-width: 62px;
+  text-align: right;
+  color: #455c73;
+}
+.crime-review {
+  margin: 0;
+}
+.crime-review div {
+  display: flex;
+  justify-content: space-between;
+  border-bottom: 1px solid #dce7ee;
+  padding: 6px 0;
+}
+.crime-review dd {
+  margin: 0;
+  font-weight: bold;
+}
+@container (max-width:950px) {
+  .crime-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+  .crime-map {
+    grid-row: span 2;
+  }
+  .crime-map svg {
+    max-height: 350px;
+  }
+  .crime-bars > div {
+    max-height: 223px;
+  }
+  .crime-trend {
+    grid-column: 1/-1;
+  }
+  .crime-shares {
+    grid-column: auto;
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+  .crime-age button {
+    min-height: 40px;
+  }
+}
+@container (max-width:830px) {
+  .crime-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .crime-filters {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: end;
+  }
+  .crime-filters h3,
+  .crime-filters small {
+    grid-column: 1/-1;
+  }
+  .crime-filters small {
+    margin: 0;
+  }
+}
+@container (max-width:600px) {
+  .crime-filters,
+  .crime-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .crime-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .crime-map {
+    grid-row: auto;
+  }
+  .crime-panel,
+  .crime-kpis div {
+    padding: 12px;
+  }
+  .crime-bars button {
+    min-height: 34px;
+  }
+  .crime-filters .button {
+    font-size: 11px;
+    padding: 5px;
+    min-height: 37px;
+  }
+}
+@media (max-width: 540px) {
+  .crime-dashboard {
+    padding: 8px;
+  }
+  .crime-dashboard h2 {
+    font-size: 20px;
+  }
+}

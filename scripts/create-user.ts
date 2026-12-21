@@ -5,7 +5,7 @@ import { isAccountRole } from "../src/lib/domain";
 const [username, name, role = "Administrador"] = process.argv.slice(2);
 if (!username || !name || !isAccountRole(role)) {
   console.error(
-    'Uso: npm run user:create -- usuario "Nombre completo" [Administrador|Editor|Consulta]',
+    'Uso: npm run user:create -- usuario "Nombre completo" [Administrador|Editor|Consulta|Observatorio|"Lector de Observatorio"]',
   );
   process.exit(1);
 }

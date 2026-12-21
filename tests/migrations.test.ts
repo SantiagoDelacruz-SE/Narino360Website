@@ -159,3 +159,34 @@ test("La unificación solo cambia el componente y conserva IDs, metas, PIN y ví
     database.close();
   }
 });
+
+test("La actualización de Delitos conserva Consulta sin ampliar su acceso", () => {
+  const database = new DatabaseSync(":memory:");
+  try {
+    database.exec(`
+    PRAGMA foreign_keys=ON;
+    CREATE TABLE usuarios(id INTEGER PRIMARY KEY, username TEXT NOT NULL UNIQUE, name TEXT NOT NULL, password_hash TEXT NOT NULL, role TEXT NOT NULL CHECK(role IN ('Administrador','Editor','Consulta')), active INTEGER NOT NULL DEFAULT 1);
+    INSERT INTO usuarios VALUES(42,'lector','Cuenta de lectura','hash-vigente','Consulta',1);
+    CREATE TABLE sesiones(token_hash TEXT PRIMARY KEY, user_id INTEGER REFERENCES usuarios(id));
+    INSERT INTO sesiones VALUES('sesion',42);`);
+    migrateUserRoles(database);
+    migrateUserRoles(database);
+    assert.equal(
+      database
+        .prepare(
+          "SELECT role FROM usuarios JOIN sesiones ON usuarios.id=sesiones.user_id WHERE token_hash='sesion'",
+        )
+        .get()!.role,
+      "Consulta",
+    );
+    for (const role of ["Observatorio", "Lector de Observatorio"])
+      database
+        .prepare(
+          "INSERT INTO usuarios(username,name,password_hash,role) VALUES(?,?,?,?)",
+        )
+        .run(role, role, "hash", role);
+    assert.deepEqual(database.prepare("PRAGMA foreign_key_check").all(), []);
+  } finally {
+    database.close();
+  }
+});

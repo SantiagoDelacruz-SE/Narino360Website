@@ -54,7 +54,7 @@ en pantalla y no debe compartirse por el chat. El comando usa el mismo
 
 Ingresa en la web como **Funcionario**. Desde **Mi cuenta y acceso → Gestionar
 cuentas institucionales** podrás crear cuentas de Consulta (solo lectura),
-editores o administradores. Para el gobernador y los secretarios, selecciona
+Editor, Observatorio, Lector de Observatorio o Administrador. Para el gobernador y los secretarios, selecciona
 **Consulta (solo lectura)**. Ingresan como Funcionario con usuario y contraseña,
 pueden consultar y descargar contenidos y cambiar su contraseña. Después, carga jornadas, fotografías,
 PDF y diapositivas desde los módulos correspondientes.
@@ -70,6 +70,9 @@ ni quitar el rol al último administrador activo.
 ## Verificación
 
 - La URL HTTPS abre la pantalla de acceso.
+- Invitado, Consulta y Editor no ven la pestaña Delitos y reciben HTTP 403 en
+  `/api/delitos`. Observatorio y Lector de Observatorio solo pueden consultar el
+  visor. Solo Administración puede actualizar la matriz.
 - Un invitado puede consultar y no ve controles de escritura.
 - Una cuenta Consulta inicia sesión con credenciales, navega por los módulos y
   cambia su contraseña, sin controles para editar, cargar o eliminar información.

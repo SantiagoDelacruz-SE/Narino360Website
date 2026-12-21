@@ -153,6 +153,156 @@ after(async () => {
   rmSync(temp, { recursive: true, force: true });
 });
 
+test("Delitos restringe consulta, importación y reemplazo sin exponer la matriz", async () => {
+  const url = "/api/delitos";
+  const payload = {
+    revision: 0,
+    cells: [
+      ["2026-10-02", 0, 0, 0, 1, 0, 3],
+      ["2026-11-03", 1, 1, 1, 2, 1, 2],
+    ],
+  };
+  assert.equal((await request(url)).status, 401);
+  for (const token of [guest, editor]) {
+    assert.equal((await request(url, "GET", undefined, token)).status, 403);
+    assert.equal((await request(url, "PUT", payload, token)).status, 403);
+  }
+  assert.equal(
+    (await request(url, "PUT", payload, admin, "https://example.org")).status,
+    403,
+  );
+  const uploaded = await request(url, "PUT", payload, admin);
+  assert.equal(uploaded.status, 200);
+  const stats = await uploaded.json();
+  assert.equal(stats.total, 5);
+  assert(!("cells" in stats));
+  for (const [i, role] of [
+    "Consulta",
+    "Lector de Observatorio",
+    "Observatorio",
+  ].entries()) {
+    const username = "acceso-delitos-" + i;
+    assert.equal(
+      (
+        await request(
+          "/api/usuarios",
+          "POST",
+          { username, role, password, name: "Prueba permisos" },
+          admin,
+        )
+      ).status,
+      201,
+    );
+    const token = await login(username);
+    const res = await request(
+      url + "?from=2026-11-01",
+      "GET",
+      undefined,
+      token,
+    );
+    assert.equal((await request(url, "PUT", payload, token)).status, 403);
+    if (i === 0) {
+      assert.equal(res.status, 403);
+      continue;
+    }
+    assert.equal(res.status, 200);
+    assert.match(res.headers.get("cache-control") || "", /no-store/);
+    const filtered = await res.json();
+    assert.equal(filtered.total, 2);
+    assert.deepEqual(filtered.months, { "2026-11": 2 });
+    assert(!("cells" in filtered));
+    const id = db
+      .db()
+      .prepare("SELECT id FROM usuarios WHERE username=?")
+      .get(username)!.id;
+    assert.equal(
+      (
+        await request(
+          "/api/usuarios",
+          "PUT",
+          { id, name: "Prueba permisos", role: "Consulta", active: true },
+          admin,
+        )
+      ).status,
+      200,
+    );
+    assert.equal((await request(url, "GET", undefined, token)).status, 401);
+  }
+  assert.equal((await request(url, "PUT", payload, admin)).status, 409);
+  for (const bad of [
+    [],
+    [["2026-02-31", 0, 0, 1, 2, 1, 3]],
+    [payload.cells[0], payload.cells[0]],
+  ]) {
+    assert.equal(
+      (await request(url, "PUT", { revision: 1, cells: bad }, admin)).status,
+      400,
+    );
+  }
+  assert.equal(
+    (await (await request(url, "GET", undefined, admin)).json()).total,
+    5,
+  );
+  const replacement = await request(
+    url,
+    "PUT",
+    { revision: 1, cells: payload.cells.slice(0, 1) },
+    admin,
+  );
+  assert.equal((await replacement.json()).total, 3);
+});
+test("Matriz PSCC agrupa por casos, concilia zona y descarta datos individuales", async () => {
+  const { crimes, summarize } = await import("../src/lib/crimes");
+  const { parseCrimeSheets } = await import("../src/lib/crime-sheet");
+  const sheets = crimes.map((sheet) => ({
+    sheet,
+    data: [
+      [
+        "FECHA HECHO",
+        "MUNICIPIO",
+        "SEXO VÍCTIMA",
+        "EDAD",
+        "ZONA",
+        "CLASE DE SITIO",
+        "TOTAL CASOS",
+        "BARRIO",
+      ],
+      [
+        "01/01/2026",
+        "Pasto (CT)",
+        "femenino",
+        0,
+        "parques",
+        "urbana",
+        3,
+        "Dato privado",
+      ],
+      [46023, "Pasto", "femenino", -2, "urbana", "parques", 2, "Dato privado"],
+      ["2026-02-05", "-", "no registra", 303, "-", "-", 1, "Dato privado"],
+    ],
+  }));
+  const { cells, rows } = parseCrimeSheets(sheets);
+  assert.equal(rows, 36);
+  assert.equal(cells.length, 24);
+  assert(!JSON.stringify(cells).includes("privado"));
+  const stats = summarize(cells);
+  assert.equal(stats.total, 72);
+  assert.equal(stats.groups.town.at(-1), 12);
+  assert.equal(stats.groups.age.at(-1), 72);
+  assert.equal(
+    summarize(cells, {
+      town: "Pasto",
+      zone: "Urbana",
+      sex: "Femenino",
+      crime: "Amenazas",
+      age: "Sin confirmar",
+      to: "2026-01-01",
+    }).total,
+    5,
+  );
+  assert.throws(() => parseCrimeSheets(sheets.slice(1)), /doce/);
+  assert.throws(() => parseCrimeSheets([...sheets, sheets[0]]), /repetida/);
+});
 test("El mapa de influencia es una imagen privada independiente de jornadas y diapositivas", async () => {
   const data = new FormData();
   data.set("title", "Mapa de grupos armados");

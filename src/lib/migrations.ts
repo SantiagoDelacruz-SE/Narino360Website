@@ -8,7 +8,7 @@ export function migrateUserRoles(database: DatabaseSync) {
       "SELECT sql FROM sqlite_schema WHERE type='table' AND name='usuarios'",
     )
     .get() as { sql: string } | undefined;
-  if (!table || table.sql.includes("'Consulta'")) return;
+  if (!table || table.sql.includes("'Lector de Observatorio'")) return;
   const foreignKeys = database.prepare("PRAGMA foreign_keys").get() as {
     foreign_keys: number;
   };
@@ -17,18 +17,18 @@ export function migrateUserRoles(database: DatabaseSync) {
     database.exec("BEGIN IMMEDIATE");
     try {
       database.exec(`
-        CREATE TABLE usuarios_with_consulta (
+        CREATE TABLE usuarios_new_roles (
           id INTEGER PRIMARY KEY,
           username TEXT NOT NULL UNIQUE,
           name TEXT NOT NULL,
           password_hash TEXT NOT NULL,
-          role TEXT NOT NULL CHECK(role IN ('Administrador','Editor','Consulta')),
+          role TEXT NOT NULL CHECK(role IN ('Administrador','Editor','Consulta','Observatorio','Lector de Observatorio')),
           active INTEGER NOT NULL DEFAULT 1
         );
-        INSERT INTO usuarios_with_consulta(id,username,name,password_hash,role,active)
+        INSERT INTO usuarios_new_roles(id,username,name,password_hash,role,active)
           SELECT id,username,name,password_hash,role,active FROM usuarios;
         DROP TABLE usuarios;
-        ALTER TABLE usuarios_with_consulta RENAME TO usuarios;
+        ALTER TABLE usuarios_new_roles RENAME TO usuarios;
       `);
       if (database.prepare("PRAGMA foreign_key_check").all().length)
         throw new Error(

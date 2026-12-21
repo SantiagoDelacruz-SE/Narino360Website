@@ -28,6 +28,10 @@ import type { ImpactReport } from "@/lib/impact-domain";
 import ImpactWorkspace from "./impact-workspace";
 
 import InfluenceMap from "./influence-map";
+import dynamic from "next/dynamic";
+const CrimeDashboard = dynamic(() => import("./crime-dashboard"), {
+  loading: () => <p role="status">Cargando visor…</p>,
+});
 
 const icons = [BookOpen, Utensils, Sprout, Users];
 const actionTabs = [
@@ -42,6 +46,7 @@ type Section =
   | "Resumen"
   | "Documentos"
   | "Entregas e impactos"
+  | "Delitos"
   | "Mapa de calor";
 export default function ComponentsHub({
   component,
@@ -50,6 +55,7 @@ export default function ComponentsHub({
   assets,
   canEdit,
   isAdmin,
+  crimesAllowed,
   initialImpacts,
   impactComponents,
   onImpactReports,
@@ -67,6 +73,7 @@ export default function ComponentsHub({
   assets: Asset[];
   canEdit: boolean;
   isAdmin: boolean;
+  crimesAllowed: boolean;
   initialImpacts: boolean;
   impactComponents: Component[];
   onImpactReports: (reports: ImpactReport[]) => void;
@@ -206,6 +213,7 @@ export default function ComponentsHub({
     component === "Observatorio" &&
     documents.findLast((asset) => asset.kind === "mapa-influencia");
   if (influenceMap) sections.push("Mapa de calor");
+  if (component === "Observatorio" && crimesAllowed) sections.push("Delitos");
   const summary = [
     {
       name: "Actividades y ferias",
@@ -300,7 +308,11 @@ export default function ComponentsHub({
             Volver al resumen
           </button>
         )}
-        {section === "Mapa de calor" && influenceMap ? (
+        {section === "Delitos" &&
+        crimesAllowed &&
+        component === "Observatorio" ? (
+          <CrimeDashboard admin={isAdmin} />
+        ) : section === "Mapa de calor" && influenceMap ? (
           <InfluenceMap key={influenceMap.id} asset={influenceMap} />
         ) : section === "Entregas e impactos" || startingReport ? (
           <ImpactWorkspace

@@ -54,6 +54,7 @@ import {
   INSTITUTIONAL_TOTALS,
   normalize,
   canEditContent,
+  canViewCrimes,
   ACCOUNT_ROLES,
   type AccountRole,
   type Activity,
@@ -1252,6 +1253,7 @@ export default function Observatory({
               assets={assets}
               canEdit={canEdit}
               isAdmin={user.role === "Administrador"}
+              crimesAllowed={canViewCrimes(user.role)}
               impactComponents={[
                 ...new Set(impactReports.map((r) => r.component)),
               ]}
@@ -1634,7 +1636,9 @@ function Account({ user }: { user: Identity }) {
           </p>
         </div>
       </div>
-      {user.role === "Consulta" && (
+      {(user.role === "Consulta" ||
+        user.role === "Lector de Observatorio" ||
+        user.role === "Observatorio") && (
         <div className="notice">
           Tu cuenta es de solo lectura. Puedes consultar el tablero, el mapa,
           las jornadas, las evidencias, la presentación y las publicaciones,
@@ -1959,17 +1963,19 @@ function UserManagement() {
           </label>
           <label>
             Rol
-            <select name="role" aria-label="Rol">
-              <option>Editor</option>
-              <option value="Consulta">Consulta (solo lectura)</option>
-              <option>Administrador</option>
+            <select name="role" aria-label="Rol" defaultValue="Editor">
+              {ACCOUNT_ROLES.map((role) => (
+                <option key={role} value={role}>
+                  {role === "Consulta" ? "Consulta (solo lectura)" : role}
+                </option>
+              ))}
             </select>
           </label>
           <p className="form-help">
-            Consulta: acceso con credenciales para el gobernador, secretarios y
-            otros funcionarios que solo necesitan visualizar la información.
-            Editor: gestión de jornadas y archivos. Administrador: gestión
-            completa y creación de cuentas.
+            Consulta permite leer la información general. Editor permite
+            gestionar jornadas y archivos. Solo Observatorio, Lector de
+            Observatorio y Administrador pueden consultar Delitos.
+            Administración gestiona las cuentas y actualiza la matriz.
           </p>
           <label>
             Contraseña inicial

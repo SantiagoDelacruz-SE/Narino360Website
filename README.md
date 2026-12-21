@@ -33,7 +33,9 @@ No pueden modificar información. Las cuentas institucionales ingresan como
 | ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Consulta      | Ver tablero, mapa, jornadas, evidencias, presentación y publicaciones; filtrar, exportar y descargar. Cuenta con credenciales para el gobernador, secretarios y otros funcionarios que solo necesitan consultar. |
 | Editor        | Consultar y gestionar jornadas y archivos.                                                                                                                                                                       |
-| Administrador | Gestión completa, creación de cuentas, auditoría y eliminación de jornadas.                                                                                                                                      |
+| Observatorio | Lectura general y consulta del visor restringido de Delitos. |
+| Lector de Observatorio | Lectura general y consulta del visor restringido de Delitos. |
+| Administrador | Actualización de la matriz de delitos, gestión completa, creación de cuentas, auditoría y eliminación de jornadas.                                                                                                                                      |
 
 Solo el administrador puede crear cuentas desde **Mi cuenta y acceso → Gestionar
 cuentas institucionales**, seleccionando **Consulta (solo lectura)** cuando
@@ -52,7 +54,7 @@ Los cambios de contraseña revocan las demás sesiones del funcionario.
 
 Para editar una cuenta existente, ingresa como administrador a **Mi cuenta y
 acceso → Gestionar cuentas institucionales → Editar acceso**, junto al usuario.
-Puedes cambiar el nombre completo, seleccionar Administrador, Editor o Consulta,
+Puedes cambiar el nombre completo, seleccionar el rol
 y marcar o desmarcar **Cuenta activa**. Pulsa **Guardar cambios** para aplicar.
 El nombre de usuario y la contraseña se conservan. Una cuenta inactiva no puede
 iniciar sesión. Los cambios de rol o estado revocan todas las sesiones de esa
@@ -60,6 +62,29 @@ cuenta, incluso al reactivarla; tendrá que ingresar de nuevo. Si modificas tu
 propio acceso, volverás a la pantalla de ingreso. El servidor conserva al menos
 un administrador activo y registra los cambios en auditoría con sus valores
 anteriores y nuevos.
+
+## Visor de delitos
+
+En **Observatorio → Delitos**, Administración, Observatorio y Lector de Observatorio
+consultan las cifras por fecha, delito, municipio, sexo, grupo de edad y zona.
+Invitado, Consulta y Editor carecen de acceso. El servidor comprueba el rol en
+cada solicitud. El administrador asigna el rol en **Mi cuenta y acceso → Gestionar
+cuentas institucionales → Editar acceso**.
+
+Solo el administrador puede usar **Actualizar matriz**. Selecciona la matriz PSCC
+XLSX con sus doce hojas (máximo 10 MB). Si requiere contraseña de apertura, usa
+una copia local legible y elimínala al terminar. Comprueba los totales por hoja y
+el intervalo antes de confirmar. La importación sustituye la matriz completa y
+rechaza revisiones desactualizadas. El navegador agrupa los datos sin enviar el
+archivo, barrios, horas, edades exactas ni contraseñas. La tabla privada
+`matriz_delitos` se respalda junto con el resto de SQLite.
+
+Cada tipo suma **TOTAL CASOS**. Una fila puede representar varios casos.
+La zona se reconoce en ZONA o CLASE DE SITIO. Las edades no enteras, desconocidas,
+no positivas o mayores de 120 van a «Sin confirmar». Los municipios desconocidos
+suman al total sin marcar un polígono. Se reconocen Pasto (CT), San Andrés de
+Tumaco, Olaya y Peñol por sus nombres municipales en Nariño. El gráfico indica
+si el período incluye meses parciales.
 
 ## Funcionalidades
 

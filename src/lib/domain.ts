@@ -105,11 +105,24 @@ export const MUNICIPALITIES = [
   "Yacuanquer",
   "Pasto",
 ] as const;
-export const ACCOUNT_ROLES = ["Administrador", "Editor", "Consulta"] as const;
+export const ACCOUNT_ROLES = [
+  "Administrador",
+  "Editor",
+  "Consulta",
+  "Observatorio",
+  "Lector de Observatorio",
+] as const;
 export type AccountRole = (typeof ACCOUNT_ROLES)[number];
 export type Role = AccountRole | "Invitado";
 export function isAccountRole(value: unknown): value is AccountRole {
   return ACCOUNT_ROLES.some((role) => role === value);
+}
+export function canViewCrimes(role: Role) {
+  return (
+    role === "Administrador" ||
+    role === "Observatorio" ||
+    role === "Lector de Observatorio"
+  );
 }
 export function canEditContent(role: Role) {
   return role === "Administrador" || role === "Editor";

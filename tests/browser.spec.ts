@@ -231,7 +231,7 @@ test("Observatorio permite publicar, filtrar, descargar y eliminar boletines", a
   await page
     .getByRole("button", { name: "Abrir componente Observatorio", exact: true })
     .click();
-  await expect(page.getByRole("tab")).toHaveText(["Resumen"]);
+  await expect(page.getByRole("tab")).toHaveText(["Resumen", "Delitos"]);
   await expect(page.locator(".component-summary article")).toHaveCount(0);
   await page.getByText("Más opciones", { exact: true }).click();
   await expect(page.locator(".heading-actions")).toBeHidden();
@@ -2800,6 +2800,7 @@ test("Facebook institucional y mapa de influencia exclusivo del Observatorio", a
     "Noticias",
     "Documentos",
     "Mapa de calor",
+    "Delitos",
   ]);
   const panel = page.locator(".influence-panel");
   await page.getByRole("tab", { name: "Mapa de calor" }).click();
@@ -3282,4 +3283,88 @@ test("Publicaciones de Comunicación estratégica muestra imágenes, videos y en
   await expect(cards).toHaveCount(2);
   await expect(button("Nueva publicación")).toHaveCount(0);
   await expect(page.locator(".comm-posts .publication-delete")).toHaveCount(0);
+});
+
+test("Delitos permanece oculto a invitados y solo administración importa", async ({
+  page,
+}) => {
+  await page.goto("/acceso");
+  await page.getByRole("button", { name: "Invitado", exact: true }).click();
+  await page.getByLabel("Nombre", { exact: true }).fill("Ana");
+  await page.getByLabel("Apellido", { exact: true }).fill("Prueba");
+  await page.getByLabel("Entidad u organización").fill("Entidad invitada");
+  await page.getByLabel("Cargo o vínculo").fill("Invitada");
+  await page
+    .getByRole("button", { name: "Registrar ingreso y continuar" })
+    .click();
+  await page
+    .getByRole("navigation", { name: "Navegación principal" })
+    .getByText("Observatorio", { exact: true })
+    .click();
+  await expect(page.getByRole("tab", { name: "Resumen" })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Delitos" })).toHaveCount(0);
+  const origin = "http://127.0.0.1:3139";
+  const headers = { origin };
+  const login = async (username: string) => {
+    const result = await page.request.post("/api/auth", {
+      headers,
+      data: { action: "login", username, password: "Clave-Solo-Pruebas-2026" },
+    });
+    expect(result.ok()).toBe(true);
+  };
+  await login("admin-prueba");
+  const r = await page.request.put("/api/delitos", {
+    headers,
+    data: {
+      revision: 0,
+      cells: [
+        ["2026-01-15", 0, 0, 0, 0, 0, 7],
+        ["2026-02-03", 11, 1, 1, 3, 1, 8],
+      ],
+    },
+  });
+  expect(r.status()).toBe(200);
+  await page.reload();
+  await page.getByRole("tab", { name: "Delitos" }).click();
+  await expect(
+    page.getByRole("button", { name: "Actualizar matriz" }),
+  ).toBeVisible();
+  const total = page.locator(".crime-kpis strong").first();
+  await expect(total).toHaveText("15");
+  await page.getByLabel("Tipo de delito").selectOption("Amenazas");
+  await expect(total).toHaveText("8");
+  await page.getByRole("button", { name: "Borrar filtros" }).click();
+  await expect(total).toHaveText("15");
+  for (const [i, role] of [
+    "Consulta",
+    "Editor",
+    "Observatorio",
+    "Lector de Observatorio",
+  ].entries()) {
+    await login("admin-prueba");
+    const username = "rol-delitos-" + i;
+    const created = await page.request.post("/api/usuarios", {
+      headers,
+      data: {
+        name: "Usuario de prueba",
+        username,
+        role,
+        password: "Clave-Solo-Pruebas-2026",
+      },
+    });
+    expect(created.status()).toBe(201);
+    await login(username);
+    await page.reload();
+    await expect(page.getByRole("tab", { name: "Resumen" })).toBeVisible();
+    const tab = page.getByRole("tab", { name: "Delitos" });
+    if (i < 2) {
+      await expect(tab).toHaveCount(0);
+      continue;
+    }
+    await tab.click();
+    await expect(total).toHaveText("15");
+    await expect(
+      page.getByRole("button", { name: "Actualizar matriz" }),
+    ).toHaveCount(0);
+  }
 });
