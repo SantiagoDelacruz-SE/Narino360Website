@@ -50,7 +50,7 @@ export function validDate(day: unknown): day is string {
   );
 }
 export function validateCells(input: unknown): CrimeCell[] {
-  if (!Array.isArray(input) || !input.length || input.length > 60000)
+  if (!Array.isArray(input) || !input.length || input.length > 250000)
     throw new AppError("La matriz no contiene un número válido de grupos.");
   const seen = new Set<string>();
   for (const row of input) {
@@ -74,6 +74,53 @@ export function validateCells(input: unknown): CrimeCell[] {
     seen.add(id);
   }
   return input;
+}
+export type AnnualCoverage = Record<
+  string,
+  { min: string; max: string; total: number }
+>;
+export function yearCoverage(cells: CrimeCell[]) {
+  const years: AnnualCoverage = {};
+  for (const cell of cells) {
+    const date = cell[0];
+    const entry = (years[date.slice(0, 4)] ??= {
+      min: date,
+      max: date,
+      total: 0,
+    });
+    if (date < entry.min) entry.min = date;
+    if (date > entry.max) entry.max = date;
+    entry.total += cell[6];
+  }
+  return years;
+}
+export function importAction(
+  current: AnnualCoverage,
+  incoming: AnnualCoverage,
+  year: string,
+) {
+  if (!current[year]) return "Añadir";
+  if (
+    current[year].max > incoming[year].max ||
+    current[year].min < incoming[year].min
+  )
+    return "Conservar";
+  return "Reemplazar";
+}
+// Every selected year is one snapshot. Never append overlapping cases or roll back the coverage.
+export function mergeCrimeYears(current: CrimeCell[], incoming: CrimeCell[]) {
+  const previous = yearCoverage(current),
+    next = yearCoverage(incoming);
+  for (const year of Object.keys(next)) {
+    if (importAction(previous, next, year) === "Conservar")
+      throw new AppError(
+        "El archivo cubre un período menor al registrado en " +
+          year +
+          ". Conserva el año actual.",
+        409,
+      );
+  }
+  return current.filter((cell) => !next[cell[0].slice(0, 4)]).concat(incoming);
 }
 export function summarize(cells: CrimeCell[], filters: Filters = {}) {
   const { from, to } = filters;
@@ -119,6 +166,6 @@ export function summarize(cells: CrimeCell[], filters: Filters = {}) {
       groups[k][cell[i + 1] as number] += count;
     });
   }
-  return { min, max, total, groups, months };
+  return { min, max, total, groups, months, years: yearCoverage(cells) };
 }
 export type CrimeStats = ReturnType<typeof summarize> & { revision: number };

@@ -342,3 +342,24 @@
     font-size: 20px;
   }
 }
+.crime-years {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.crime-years li {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 0;
+  border-bottom: 1px solid #dce7ee;
+  font-size: 13px;
+}
+.crime-years li b:last-child {
+  color: #07446b;
+}
+.crime-years small {
+  display: block;
+  color: #4b6378;
+}

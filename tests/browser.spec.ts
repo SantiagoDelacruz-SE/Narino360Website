@@ -3331,9 +3331,36 @@ test("Delitos permanece oculto a invitados y solo administración importa", asyn
   ).toBeVisible();
   const total = page.locator(".crime-kpis strong").first();
   await expect(total).toHaveText("15");
+  await page.getByRole("button", { name: "Actualizar matriz" }).click();
+  const modal = page.getByRole("dialog");
+  await modal.locator('input[type="file"]').setInputFiles({
+    name: "prueba.xlsx",
+    mimeType: "application/octet-stream",
+    buffer: Buffer.from([0xd0, 0xcf, 0x11, 0xe0]),
+  });
+  await expect(modal.getByLabel("Contraseña del Excel")).toHaveAttribute(
+    "type",
+    "password",
+  );
+  await page.keyboard.press("Escape");
+  await expect(modal).toHaveCount(0);
   await page.getByLabel("Tipo de delito").selectOption("Amenazas");
   await expect(total).toHaveText("8");
   await page.getByRole("button", { name: "Borrar filtros" }).click();
+  await expect(total).toHaveText("15");
+  const historical = await page.request.put("/api/delitos", {
+    headers,
+    data: { revision: 1, cells: [["2019-01-01", 0, 0, 0, 0, 0, 3]] },
+  });
+  expect(historical.status()).toBe(200);
+  await page.reload();
+  await page.getByRole("tab", { name: "Delitos" }).click();
+  await expect(total).toHaveText("18");
+  await expect(page.getByText("Evolución anual")).toBeVisible();
+  await page.getByLabel("Año", { exact: true }).selectOption("2019");
+  await expect(total).toHaveText("3");
+  await expect(page.getByText("Evolución mensual 2019")).toBeVisible();
+  await page.getByLabel("Año", { exact: true }).selectOption("2026");
   await expect(total).toHaveText("15");
   for (const [i, role] of [
     "Consulta",
@@ -3362,7 +3389,7 @@ test("Delitos permanece oculto a invitados y solo administración importa", asyn
       continue;
     }
     await tab.click();
-    await expect(total).toHaveText("15");
+    await expect(total).toHaveText("18");
     await expect(
       page.getByRole("button", { name: "Actualizar matriz" }),
     ).toHaveCount(0);

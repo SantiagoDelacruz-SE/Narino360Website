@@ -22,11 +22,11 @@ export function sameOrigin(request: Request) {
   if (!origin || origin !== expected)
     throw new AppError("Origen de solicitud no permitido.", 403);
 }
-export async function body(request: Request) {
-  if (Number(request.headers.get("content-length") || 0) > 2_000_000)
+export async function body(request: Request, limit = 2_000_000) {
+  if (Number(request.headers.get("content-length") || 0) > limit)
     throw new AppError("Solicitud demasiado grande.", 413);
   const raw = await request.text();
-  if (raw.length > 2_000_000)
+  if (raw.length > limit)
     throw new AppError("Solicitud demasiado grande.", 413);
   try {
     const value = JSON.parse(raw);

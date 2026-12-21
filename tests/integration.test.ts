@@ -243,13 +243,46 @@ test("Delitos restringe consulta, importación y reemplazo sin exponer la matriz
     (await (await request(url, "GET", undefined, admin)).json()).total,
     5,
   );
-  const replacement = await request(
+  const cut = payload.cells.slice(0, 1);
+  const history = [["2019-01-01", 0, 0, 0, 1, 0, 10]];
+  const partial = await request(
     url,
     "PUT",
-    { revision: 1, cells: payload.cells.slice(0, 1) },
+    { revision: 1, cells: [...history, ...cut] },
     admin,
   );
-  assert.equal((await replacement.json()).total, 3);
+  assert.equal(partial.status, 409);
+  const prior = await (await request(url, "GET", undefined, admin)).json();
+  assert.equal(prior.revision, 1);
+  assert.equal(prior.total, 5);
+  const added = await (
+    await request(url, "PUT", { revision: 1, cells: history }, admin)
+  ).json();
+  assert.equal(added.total, 15);
+  assert.deepEqual(added.years["2026"], {
+    min: "2026-10-02",
+    max: "2026-11-03",
+    total: 5,
+  });
+  const current = [payload.cells[0], ["2026-12-06", 1, 1, 1, 2, 1, 4]];
+  const replaced = await (
+    await request(url, "PUT", { revision: 2, cells: current }, admin)
+  ).json();
+  assert.equal(replaced.total, 17);
+  assert.equal(replaced.max, "2026-12-06");
+  const repeated = await (
+    await request(
+      url,
+      "PUT",
+      { revision: 3, cells: [...history, ...current] },
+      admin,
+    )
+  ).json();
+  assert.equal(repeated.total, 17);
+  const filtered = await (
+    await request(url + "?to=2019-12-31", "GET", undefined, admin)
+  ).json();
+  assert.equal(filtered.total, 10);
 });
 test("Matriz PSCC agrupa por casos, concilia zona y descarta datos individuales", async () => {
   const { crimes, summarize } = await import("../src/lib/crimes");
@@ -282,6 +315,32 @@ test("Matriz PSCC agrupa por casos, concilia zona y descarta datos individuales"
     ],
   }));
   const { cells, rows } = parseCrimeSheets(sheets);
+  const summaries = [
+    "HOM",
+    "FEM",
+    "LP",
+    "DESEX",
+    "VIF",
+    "HP",
+    "HM",
+    "HAUTO",
+    "EXT",
+    "SEC",
+    "TERR",
+    "AME",
+  ].map((sheet) => ({ sheet, data: [["TOTAL CASOS"], [9999]] }));
+  assert.deepEqual(parseCrimeSheets([...summaries, ...sheets]), {
+    cells,
+    rows,
+  });
+  assert.throws(
+    () => parseCrimeSheets([...summaries, ...sheets.slice(1)]),
+    /doce/,
+  );
+  assert.throws(
+    () => parseCrimeSheets([...sheets, { sheet: "Otra", data: [] }]),
+    /desconocida/,
+  );
   assert.equal(rows, 36);
   assert.equal(cells.length, 24);
   assert(!JSON.stringify(cells).includes("privado"));
@@ -1268,9 +1327,8 @@ test("El Observatorio guarda las seis categorías y permite descargas privadas d
 });
 
 test("El catálogo conserva el asunto temático, las fuentes y los títulos de otros componentes", async () => {
-  const { writeAssets, readAssets, publicationCatalog } = await import(
-    "../src/lib/media"
-  );
+  const { writeAssets, readAssets, publicationCatalog } =
+    await import("../src/lib/media");
   const before = readAssets();
   const daily: Asset = {
     id: "previo",
@@ -2827,9 +2885,8 @@ test("El archivo de jornadas admite JSON por líneas y rechaza errores con su ub
 });
 
 test("Un fragmento de la vista previa no se interpreta como una carga completa", async () => {
-  const { readActivityFile, readActivityText } = await import(
-    "../src/lib/activity-import"
-  );
+  const { readActivityFile, readActivityText } =
+    await import("../src/lib/activity-import");
   const fragment = '  },\r\n  {\r\n    "recordType": "Operativo"\r\n  }\r\n]';
   await assert.rejects(
     readActivityFile(new File([fragment], "chat_pines_extraidos.json")),

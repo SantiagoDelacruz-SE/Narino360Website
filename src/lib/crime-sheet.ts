@@ -37,6 +37,21 @@ function ageBand(value: unknown) {
   if (!Number.isInteger(n) || n <= 0 || n > 120) return 5;
   return n < 12 ? 0 : n < 18 ? 1 : n < 29 ? 2 : n < 60 ? 3 : 4;
 }
+// Las pestañas cortas son tablas de resumen de las doce hojas detalladas.
+const summaryTabs = new Set([
+  "hom",
+  "fem",
+  "lp",
+  "desex",
+  "vif",
+  "hp",
+  "hm",
+  "hauto",
+  "ext",
+  "sec",
+  "terr",
+  "ame",
+]);
 const labels = [
   "fecha hecho",
   "municipio",
@@ -52,6 +67,7 @@ export function parseCrimeSheets(sheets: Sheet[]) {
     grouped = new Map<string, CrimeCell>();
   let rows = 0;
   for (const { sheet, data } of sheets) {
+    if (summaryTabs.has(clean(sheet))) continue;
     const crime = crimes.findIndex((c) => clean(c) === clean(sheet));
     if (crime < 0 || seen.has(crime))
       throw new AppError("Hoja desconocida o repetida: " + sheet);

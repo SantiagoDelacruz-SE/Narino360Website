@@ -5,6 +5,7 @@ import {
   type CrimeCell,
   type Filters,
   keys,
+  mergeCrimeYears,
   summarize,
   validateCells,
 } from "@/lib/crimes";
@@ -47,18 +48,20 @@ export async function PUT(request: Request) {
         "Solo administración puede actualizar la matriz.",
         403,
       );
-    const value = await body(request);
-    const cells = validateCells(value.cells);
-    const stats = summarize(cells);
-    const rev = current()?.revision ?? 0;
-    if (value.revision !== rev)
-      throw new AppError(
-        "La matriz cambió desde la revisión. Recarga la página.",
-        409,
-      );
+    const value = await body(request, 8_000_000);
+    const incoming = validateCells(value.cells);
     const database = db();
     database.exec("BEGIN IMMEDIATE");
     try {
+      const row = current();
+      const rev = row?.revision ?? 0;
+      if (value.revision !== rev)
+        throw new AppError(
+          "La matriz cambió desde la revisión. Recarga la página.",
+          409,
+        );
+      const cells = mergeCrimeYears(row ? JSON.parse(row.cells) : [], incoming);
+      const stats = summarize(cells);
       database
         .prepare(
           "INSERT INTO matriz_delitos(id,revision,cells) VALUES(1,?,?) ON CONFLICT(id) DO UPDATE SET revision=excluded.revision,cells=excluded.cells",
@@ -66,11 +69,11 @@ export async function PUT(request: Request) {
         .run(rev + 1, JSON.stringify(cells));
       audit(actor(user), user.role, "delitos.actualizados", String(rev + 1));
       database.exec("COMMIT");
+      return Response.json({ revision: rev + 1, ...stats });
     } catch (e) {
       database.exec("ROLLBACK");
       throw e;
     }
-    return Response.json({ revision: rev + 1, ...stats });
   } catch (e) {
     return errorResponse(e);
   }

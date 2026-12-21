@@ -71,12 +71,22 @@ Invitado, Consulta y Editor carecen de acceso. El servidor comprueba el rol en
 cada solicitud. El administrador asigna el rol en **Mi cuenta y acceso → Gestionar
 cuentas institucionales → Editar acceso**.
 
-Solo el administrador puede usar **Actualizar matriz**. Selecciona la matriz PSCC
-XLSX con sus doce hojas (máximo 10 MB). Si requiere contraseña de apertura, usa
-una copia local legible y elimínala al terminar. Comprueba los totales por hoja y
-el intervalo antes de confirmar. La importación sustituye la matriz completa y
-rechaza revisiones desactualizadas. El navegador agrupa los datos sin enviar el
-archivo, barrios, horas, edades exactas ni contraseñas. La tabla privada
+Elige **Año** para ver la evolución mensual. Con varios años se muestra la
+evolución anual. El intervalo indica la cobertura efectiva de las fechas de hecho.
+
+Solo el administrador puede usar **Actualizar matriz**. Selecciona una matriz
+PSCC u OPSCC en XLSX de hasta 32 MB. Debe incluir las doce hojas de datos.
+El importador omite las doce pestañas abreviadas de resumen del histórico.
+Si el libro usa el cifrado Agile de Excel, escribe la contraseña de apertura
+en la ventana y pulsa **Abrir y revisar**. La lectura se realiza localmente
+en un navegador moderno con HTTPS. El servidor recibe solo cifras agrupadas
+tras la confirmación, sin archivo, contraseña, barrios, horas ni edades exactas.
+
+Comprueba los totales y el corte por año antes de confirmar. Se añaden los
+años nuevos y se reemplazan los años cuya cobertura incluye todo el período
+ya publicado para ese año. Los años ausentes o con menor cobertura se conservan.
+El corte se calcula con la última fecha de hecho de cada año. El servidor
+rechaza recortes y revisiones desactualizadas. La tabla privada
 `matriz_delitos` se respalda junto con el resto de SQLite.
 
 Cada tipo suma **TOTAL CASOS**. Una fila puede representar varios casos.

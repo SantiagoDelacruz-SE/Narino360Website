@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   LockKeyhole,
   Upload,
@@ -8,12 +8,14 @@ import {
 } from "lucide-react";
 import { api, number } from "./api";
 import Modal from "./modal";
-import { AppError, MUNICIPALITIES } from "@/lib/domain";
+import { MUNICIPALITIES } from "@/lib/domain";
 import { cartography } from "@/lib/municipal-map";
 import {
   dimensions,
   keys,
   summarize,
+  yearCoverage,
+  importAction,
   type CrimeCell,
   type CrimeStats,
   type Dimension,
@@ -37,54 +39,101 @@ const pct = (n: number, all: number) =>
 type PickFilter = (key: Dimension, value: string) => void;
 type Dataset = { stats: CrimeStats; query: string };
 
+type Parsed = { rows: number; cells: CrimeCell[] };
 function MatrixImport({
-  revision,
+  current,
   close,
   saved,
 }: {
-  revision: number;
+  current: CrimeStats;
   close: () => void;
   saved: (stats: CrimeStats) => void;
 }) {
-  const [pending, setPending] = useState<{
-    rows: number;
-    cells: CrimeCell[];
-  }>();
+  const [pending, setPending] = useState<Parsed>();
+  const [locked, setLocked] = useState<File>();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const preview = pending ? summarize(pending.cells) : null;
-  async function read(file?: File) {
+  const worker = useRef<Worker | null>(null);
+  useEffect(() => () => worker.current?.terminate(), []);
+  const preview = useMemo(() => {
+    if (!pending) return;
+    const years = yearCoverage(pending.cells);
+    const actions = Object.keys(years).map((year) => ({
+      year,
+      action: importAction(current.years, years, year),
+      ...years[year],
+    }));
+    const kept = new Set(
+      actions.filter((x) => x.action === "Conservar").map((x) => x.year),
+    );
+    const cells = pending.cells.filter((row) => !kept.has(row[0].slice(0, 4)));
+    const stats = summarize(cells);
+    const existing = Object.entries(current.years).reduce(
+      (sum, [year, info]) => sum + (stats.years[year] ? 0 : info.total),
+      0,
+    );
+    return {
+      actions,
+      cells,
+      stats,
+      final: existing + stats.total,
+      replaces: actions.some((x) => x.action === "Reemplazar"),
+    };
+  }, [pending, current]);
+  function read(file?: File, password?: string) {
     setPending(undefined);
+    setLocked(undefined);
     setError("");
     if (!file) return;
+    if (!/\.xlsx$/i.test(file.name) || file.size > 32 * 1024 * 1024) {
+      setError("Selecciona un archivo XLSX de hasta 32 MB.");
+      return;
+    }
     setBusy(true);
-    try {
-      if (!/\.xlsx$/i.test(file.name) || file.size > 10 * 1024 * 1024)
-        throw new AppError("Selecciona un archivo XLSX de hasta 10 MB.");
-      const [{ default: readXlsx }, { parseCrimeSheets }] = await Promise.all([
-        import("read-excel-file/browser"),
-        import("@/lib/crime-sheet"),
-      ]);
-      setPending(parseCrimeSheets(await readXlsx(file)));
-    } catch (e) {
-      setError(
-        e instanceof AppError
-          ? e.message
-          : "No se pudo leer el Excel. Si pide contraseña al abrirlo, ábrelo en Excel y guarda una copia XLSX sin cifrar para importar.",
-      );
-    } finally {
+    const finish = () => {
+      worker.current?.terminate();
+      worker.current = null;
       setBusy(false);
+    };
+    try {
+      const task = new Worker(
+        new URL("./crime-import.worker.ts", import.meta.url),
+      );
+      worker.current = task;
+      task.onerror = () => {
+        finish();
+        setError(
+          "No se pudo procesar el archivo. Inténtalo de nuevo desde un computador.",
+        );
+      };
+      task.onmessage = ({
+        data,
+      }: {
+        data: { locked?: boolean; result?: Parsed; error?: string };
+      }) => {
+        finish();
+        if (data.locked || (data.error && password)) setLocked(file);
+        if (data.error) setError(data.error);
+        setPending(data.result);
+      };
+      task.postMessage({ file, password });
+    } catch {
+      finish();
+      setError("No se pudo iniciar la lectura del archivo en este navegador.");
     }
   }
   async function submit() {
-    if (!pending || busy) return;
+    if (!preview?.cells.length || busy) return;
     setBusy(true);
     setError("");
     try {
       saved(
         await api<CrimeStats>("/api/delitos", {
           method: "PUT",
-          body: JSON.stringify({ revision, cells: pending.cells }),
+          body: JSON.stringify({
+            revision: current.revision,
+            cells: preview.cells,
+          }),
         }),
       );
     } catch (e) {
@@ -97,7 +146,7 @@ function MatrixImport({
     <Modal
       title="Actualizar matriz de delitos"
       onClose={() => {
-        if (!busy) close();
+        if (!busy || worker.current) close();
       }}
     >
       <div className="form-stack">
@@ -111,10 +160,36 @@ function MatrixImport({
           />
         </label>
         <p>
-          El navegador procesa las doce hojas. Solo se envían cifras agrupadas
-          al confirmar.
+          Hasta 32 MB. El archivo y la contraseña se procesan en este
+          dispositivo. Solo se envían las cifras agrupadas al confirmar.
         </p>
-        {busy && <p role="status">Procesando matriz…</p>}
+        {locked && (
+          <form
+            className="form-stack"
+            autoComplete="off"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const field = e.currentTarget.elements.namedItem(
+                "clave",
+              ) as HTMLInputElement;
+              read(locked, field.value);
+              field.value = "";
+            }}
+          >
+            <label>
+              Contraseña del Excel
+              <input required name="clave" type="password" autoComplete="off" />
+            </label>
+            <button className="button secondary" type="submit">
+              Abrir y revisar
+            </button>
+          </form>
+        )}
+        {busy && (
+          <p role="status">
+            {preview ? "Guardando cifras…" : "Procesando matriz…"}
+          </p>
+        )}
         {error && (
           <p role="alert" className="form-error">
             {error}
@@ -123,31 +198,73 @@ function MatrixImport({
         {pending && preview && (
           <>
             <strong>
-              {number(preview.total)} casos · {number(pending.rows)} filas ·{" "}
-              {dateLabel(preview.min)} al {dateLabel(preview.max)}
+              {number(pending.rows)} filas ·{" "}
+              {number(preview.actions.reduce((a, b) => a + b.total, 0))} casos
+              en el archivo
             </strong>
-            <dl className="crime-review">
-              {dimensions.crime.map((name, i) => (
-                <div key={name}>
-                  <dt>{name}</dt>
-                  <dd>{number(preview.groups.crime[i])}</dd>
-                </div>
-              ))}
-            </dl>
             <p>
-              Sin municipio identificado · {number(preview.groups.town.at(-1)!)}
-              <br />
-              Edad sin confirmar · {number(preview.groups.age.at(-1)!)}
+              Cada año se actualiza hasta su fecha de corte. Los años ausentes o
+              con menor cobertura conservan las cifras publicadas.
             </p>
-            {revision > 0 && (
+            <ul className="crime-years">
+              {preview.actions.map(({ year, action, max, total }) => (
+                <li key={year}>
+                  <b>{year}</b>
+                  <span>
+                    {number(total)} casos · {dateLabel(max)}
+                    {current.years[year] && (
+                      <small>
+                        Publicado · {number(current.years[year].total)} casos al{" "}
+                        {dateLabel(current.years[year].max)}
+                      </small>
+                    )}
+                  </span>
+                  <b>{action}</b>
+                </li>
+              ))}
+            </ul>
+            {preview.cells.length ? (
+              <>
+                <details>
+                  <summary>
+                    Revisar los {number(preview.stats.total)} casos que se
+                    importarán
+                  </summary>
+                  <dl className="crime-review">
+                    {dimensions.crime.map((name, i) => (
+                      <div key={name}>
+                        <dt>{name}</dt>
+                        <dd>{number(preview.stats.groups.crime[i])}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                  <p>
+                    Sin municipio identificado en Nariño ·{" "}
+                    {number(preview.stats.groups.town.at(-1)!)}
+                    <br />
+                    Edad sin confirmar ·{" "}
+                    {number(preview.stats.groups.age.at(-1)!)}
+                  </p>
+                </details>
+                <strong>
+                  Total después de importar · {number(preview.final)} casos
+                </strong>
+                <button
+                  disabled={busy}
+                  className="button primary"
+                  onClick={submit}
+                >
+                  {preview.replaces
+                    ? "Confirmar reemplazo"
+                    : "Confirmar importación"}
+                </button>
+              </>
+            ) : (
               <p>
-                Esta matriz sustituirá todas las cifras anteriores, incluidos
-                los períodos que no aparezcan en el archivo.
+                La plataforma ya tiene un corte más completo. No hay años para
+                importar.
               </p>
             )}
-            <button disabled={busy} className="button primary" onClick={submit}>
-              {revision ? "Confirmar reemplazo" : "Confirmar importación"}
-            </button>
           </>
         )}
       </div>
@@ -257,7 +374,9 @@ function TownMap({
         ))}
       </div>
       {!!values.at(-1) && (
-        <small>{number(values.at(-1)!)} sin municipio identificado</small>
+        <small>
+          {number(values.at(-1)!)} sin municipio identificado en Nariño
+        </small>
       )}
     </section>
   );
@@ -348,11 +467,23 @@ function Trend({ stats, filters }: { stats: CrimeStats; filters: Filters }) {
   const partial =
     since.slice(-2) !== "01" ||
     new Date(Date.parse(until) + 86400000).getUTCDate() !== 1;
+  const annual = start.slice(0, 4) !== end.slice(0, 4);
   const entries: { period: string; value: number }[] = [];
-  const d = new Date(start + "-01T00:00:00Z");
-  for (let month = start; month <= end; month = d.toISOString().slice(0, 7)) {
-    entries.push({ period: month, value: stats.months[month] || 0 });
-    d.setUTCMonth(d.getUTCMonth() + 1);
+  if (annual) {
+    for (const period of Object.keys(stats.years)) {
+      if (period < start.slice(0, 4) || period > end.slice(0, 4)) continue;
+      const value = Object.entries(stats.months).reduce(
+        (sum, [month, n]) => sum + (month.startsWith(period) ? n : 0),
+        0,
+      );
+      entries.push({ period, value });
+    }
+  } else {
+    const d = new Date(start + "-01T00:00:00Z");
+    for (let month = start; month <= end; month = d.toISOString().slice(0, 7)) {
+      entries.push({ period: month, value: stats.months[month] || 0 });
+      d.setUTCMonth(d.getUTCMonth() + 1);
+    }
   }
   const max = Math.max(1, ...entries.map((t) => t.value));
   const width = Math.max(480, entries.length * 48);
@@ -362,10 +493,10 @@ function Trend({ stats, filters }: { stats: CrimeStats; filters: Filters }) {
     x: (width * (i + 0.5)) / entries.length,
     y: 150 - (120 * value) / max,
   }));
-  const year = start.slice(0, 4) === end.slice(0, 4) ? start.slice(0, 4) : "";
+  const year = annual ? "" : start.slice(0, 4);
   return (
     <section className="crime-panel crime-trend">
-      <h3>Evolución mensual {year}</h3>
+      <h3>{annual ? "Evolución anual" : "Evolución mensual " + year}</h3>
       <div>
         <svg
           viewBox={"0 0 " + width + " 186"}
@@ -427,15 +558,20 @@ function Trend({ stats, filters }: { stats: CrimeStats; filters: Filters }) {
                       "Nov",
                       "Dic",
                     ][Number(period.slice(5)) - 1]
-                  : period.slice(5) + "/" + period.slice(2, 4)}
+                  : period}
               </text>
             </g>
           ))}
         </svg>
       </div>
-      {partial && (
+      {(partial || annual) && (
         <small>
-          Período con meses parciales · {dateLabel(since)} al {dateLabel(until)}
+          {annual
+            ? since.endsWith("01-01") && until.endsWith("12-31")
+              ? "Período consultado"
+              : "Período con años parciales"
+            : "Período con meses parciales"}{" "}
+          · {dateLabel(since)} al {dateLabel(until)}
         </small>
       )}
     </section>
@@ -524,6 +660,39 @@ export default function CrimeDashboard({ admin }: { admin: boolean }) {
                 <SlidersHorizontal size={15} />
                 Filtros
               </h3>
+              <label>
+                Año
+                <select
+                  aria-label="Año"
+                  value={
+                    Object.keys(stats.years).find(
+                      (year) =>
+                        filters.from === stats.years[year].min &&
+                        filters.to === stats.years[year].max,
+                    ) ?? (filters.from || filters.to ? "rango" : "")
+                  }
+                  onChange={(e) => {
+                    const range = stats.years[e.target.value];
+                    setFilters((prev) => ({
+                      ...prev,
+                      from: range?.min ?? "",
+                      to: range?.max ?? "",
+                    }));
+                  }}
+                >
+                  <option value="">Todos los años</option>
+                  {(filters.from || filters.to) && (
+                    <option value="rango" disabled>
+                      Rango personalizado
+                    </option>
+                  )}
+                  {Object.keys(stats.years)
+                    .reverse()
+                    .map((year) => (
+                      <option key={year}>{year}</option>
+                    ))}
+                </select>
+              </label>
               {(["from", "to"] as const).map((k) => (
                 <label key={k}>
                   {k === "from" ? "Desde" : "Hasta"}
@@ -531,7 +700,7 @@ export default function CrimeDashboard({ admin }: { admin: boolean }) {
                     type="date"
                     min={stats.min}
                     max={stats.max}
-                    value={filters[k] ?? (k === "from" ? stats.min : stats.max)}
+                    value={filters[k] || (k === "from" ? stats.min : stats.max)}
                     onChange={(e) => update(k, e.target.value)}
                   />
                 </label>
@@ -649,7 +818,7 @@ export default function CrimeDashboard({ admin }: { admin: boolean }) {
         ))}
       {editing && stats && (
         <MatrixImport
-          revision={stats.revision}
+          current={stats}
           close={() => setEditing(false)}
           saved={(s) => {
             setEditing(false);
