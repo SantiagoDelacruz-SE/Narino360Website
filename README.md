@@ -97,11 +97,17 @@ anteriores y nuevos.
   activa se vuelve al resumen. Los enlaces de cada componente se conservan al
   recargar. El enlace antiguo `#territorio` abre Vista general y `#observatorio`
   abre los documentos del componente Observatorio cuando los hay. Su pestaña **Mapa de calor**
-  muestra únicamente las acciones del Observatorio. Las noticias y los PDF se excluyen.
+  muestra la cartografía de influencia de grupos armados de la presentación
+  de diciembre de 2026 (página 22), con sus convenciones y zoom. La imagen se
+  consulta con sesión activa, independientemente de las jornadas y de la
+  presentación vigente. La vista general mantiene la recurrencia de acciones.
 - Los resúmenes omiten las tarjetas con valor cero. **Documentos** aparece al
   guardar el primer PDF y **Entregas e impactos** al guardar el primer informe.
   Un editor puede iniciar ambas operaciones desde **Resumen → Más opciones**.
-  El mapa del Observatorio aparece cuando hay acciones territoriales.
+  La pestaña del mapa aparece al guardar la imagen en el catálogo. Para actualizarla,
+  administración puede enviar a `POST /api/media` el archivo de imagen con
+  `kind=mapa-influencia`, `program=Observatorio`, el título y la fuente en
+  `caption`. Se muestra la última imagen cargada de este tipo.
 - Al abrir la base de datos se reasignan las jornadas y los informes de PISCC
   a Acción Unificada. Se conservan los identificadores, las metas y los vínculos.
   El catálogo de archivos, los enlaces y las importaciones anteriores siguen

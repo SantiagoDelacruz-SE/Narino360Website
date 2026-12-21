@@ -97,9 +97,20 @@ export async function POST(request: Request) {
       throw new AppError("Selecciona un archivo de hasta 15 MB.");
     const kind = textField(data.get("kind"), "Tipo");
     if (
-      !["evidencia", "diapositiva", "documento", "publicacion"].includes(kind)
+      ![
+        "evidencia",
+        "diapositiva",
+        "documento",
+        "publicacion",
+        "mapa-influencia",
+      ].includes(kind)
     )
       throw new AppError("Tipo de archivo no válido.");
+    if (kind === "mapa-influencia" && user.role !== "Administrador")
+      throw new AppError(
+        "Solo administración puede cargar el mapa del Observatorio.",
+        403,
+      );
     const uploadId = data.get("uploadId")
       ? textField(data.get("uploadId"), "Identificador de carga", 36)
       : undefined;
@@ -159,6 +170,13 @@ export async function POST(request: Request) {
           .get(activityId, COUNCIL))
     )
       throw new AppError("Jornada asociada no válida.");
+    if (
+      kind === "mapa-influencia" &&
+      (program !== "Observatorio" || municipality || activityId !== null)
+    )
+      throw new AppError(
+        "El mapa de influencia corresponde al Observatorio departamental.",
+      );
     const metadata: Pick<Asset, "publicationType" | "publicationDate"> =
       kind === "publicacion"
         ? publicationMetadata(
@@ -215,7 +233,9 @@ export async function POST(request: Request) {
               fit: "inside",
               withoutEnlargement: true,
             })
-            .webp({ quality: 90 })
+            .webp(
+              kind === "mapa-influencia" ? { lossless: true } : { quality: 90 },
+            )
             .toBuffer();
           return { encoded: full, preview: await previewBuffer(full) };
         });
@@ -326,6 +346,11 @@ export async function DELETE(request: Request) {
     const items = readAssets(),
       asset = items.find((a) => a.id === value.id);
     if (!asset) throw new AppError("Archivo no encontrado.", 404);
+    if (asset.kind === "mapa-influencia" && user.role !== "Administrador")
+      throw new AppError(
+        "Solo administración puede eliminar el mapa del Observatorio.",
+        403,
+      );
     if (
       db()
         .prepare(

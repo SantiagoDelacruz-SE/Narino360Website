@@ -27,7 +27,7 @@ import { number } from "./api";
 import type { ImpactReport } from "@/lib/impact-domain";
 import ImpactWorkspace from "./impact-workspace";
 
-import MunicipalMapPanel from "./municipal-map-panel";
+import InfluenceMap from "./influence-map";
 
 const icons = [BookOpen, Utensils, Sprout, Users];
 const actionTabs = [
@@ -146,7 +146,7 @@ export default function ComponentsHub({
                 <h3>{name}</h3>
                 <p>
                   {name === "Observatorio"
-                    ? "Boletines, investigación y mapa de calor de las acciones del Observatorio."
+                    ? "Boletines, investigación y mapa de influencia de grupos armados."
                     : name === "Banco de Alimentos"
                       ? "Atención comunitaria y seguridad alimentaria."
                       : name === "Cultivos para la Paz"
@@ -202,11 +202,10 @@ export default function ComponentsHub({
   const hasReports = impactComponents.includes(component);
   if (pdfCount) sections.push("Documentos");
   if (hasReports) sections.push("Entregas e impactos");
-  if (
+  const influenceMap =
     component === "Observatorio" &&
-    records.some((a) => recordTypeOf(a) !== "Noticia")
-  )
-    sections.push("Mapa de calor");
+    documents.findLast((asset) => asset.kind === "mapa-influencia");
+  if (influenceMap) sections.push("Mapa de calor");
   const summary = [
     {
       name: "Actividades y ferias",
@@ -301,8 +300,8 @@ export default function ComponentsHub({
             Volver al resumen
           </button>
         )}
-        {section === "Mapa de calor" ? (
-          <MunicipalMapPanel activities={records} onOpen={onOpen} observatory />
+        {section === "Mapa de calor" && influenceMap ? (
+          <InfluenceMap key={influenceMap.id} asset={influenceMap} />
         ) : section === "Entregas e impactos" || startingReport ? (
           <ImpactWorkspace
             onImpactReports={onImpactReports}

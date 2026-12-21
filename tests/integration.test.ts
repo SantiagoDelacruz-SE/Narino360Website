@@ -153,6 +153,50 @@ after(async () => {
   rmSync(temp, { recursive: true, force: true });
 });
 
+test("El mapa de influencia es una imagen privada independiente de jornadas y diapositivas", async () => {
+  const data = new FormData();
+  data.set("title", "Mapa de grupos armados");
+  data.set("kind", "mapa-influencia");
+  data.set("uploadId", randomUUID());
+  const raw = await sharp({
+    create: { width: 130, height: 106, channels: 3, background: "#abcd12" },
+  })
+    .png()
+    .toBuffer();
+  data.set(
+    "file",
+    new Blob([new Uint8Array(raw)], { type: "image/png" }),
+    "mapa.png",
+  );
+  assert.equal((await request("/api/media", "POST", data, admin)).status, 400);
+  data.set("program", "Observatorio");
+  assert.equal((await request("/api/media", "POST", data, editor)).status, 403);
+  const created = await request("/api/media", "POST", data, admin);
+  assert.equal(created.status, 201);
+  const { asset } = await created.json();
+  assert.equal(asset.kind, "mapa-influencia");
+  const retry = await request("/api/media", "POST", data, admin);
+  assert.equal((await retry.json()).asset.id, asset.id);
+  const url = "/api/media/" + asset.id;
+  assert.equal((await request(url)).status, 401);
+  const image = await request(url, "GET", undefined, guest);
+  assert.equal(image.status, 200);
+  assert.deepEqual(
+    await sharp(Buffer.from(await image.arrayBuffer()))
+      .raw()
+      .toBuffer(),
+    await sharp(raw).raw().toBuffer(),
+  );
+  assert.equal(
+    (await request("/api/media", "DELETE", { id: asset.id }, editor)).status,
+    403,
+  );
+  assert.equal(
+    (await request("/api/media", "DELETE", { id: asset.id }, admin)).status,
+    200,
+  );
+});
+
 test("Previsualización de Facebook limitada a editores y a los dominios de origen", async () => {
   const endpoint = "/api/comunicaciones/preview";
   const url = "https://www.facebook.com/share/p/test/";

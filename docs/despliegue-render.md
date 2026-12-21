@@ -77,7 +77,8 @@ ni quitar el rol al último administrador activo.
 - Una fotografía cargada aparece en el mural y una diapositiva en el carrusel.
 - Vista general abre el mapa de acciones con anillos y totales sobre OpenStreetMap.
   Al seleccionar **Mapa de calor** aparecen las imágenes satelitales de Esri.
-  Verifica que **Observatorio → Mapa de calor** solo incluya acciones del Observatorio.
+  Verifica que **Observatorio → Mapa de calor** muestre el mapa de grupos armados,
+  sus convenciones y el control de zoom cuando la lámina esté cargada.
   Los contadores incluyen las mesas de trabajo entre las actividades y
   distinguen los operativos. FONSET permite registrar proyectos con
   nombre, objetivo, costo en COP y estado; al recargar se conservan los datos.

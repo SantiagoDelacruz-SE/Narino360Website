@@ -31,11 +31,11 @@ No se trasladan ni modifican los registros existentes.
 - Acciones: verde para los municipios con registros; un símbolo municipal con
   el total y un anillo proporcional a sus componentes. Seleccionar un municipio
   permite abrir **cada** registro del listado, incluidos los coincidentes.
-- El mapa de acciones usa OpenStreetMap. Las vistas de calor general y del
-  Observatorio usan Esri World Imagery con las capas de referencia World
+- El mapa de acciones usa OpenStreetMap. El mapa de calor de Vista general
+  usa Esri World Imagery con las capas de referencia World
   Transportation y World Boundaries and Places. La aplicación solicita las
   imágenes del área visible sin enviar registros ni credenciales al proveedor.
-- En **Observatorio → Mapa de calor** solo cuentan las acciones de ese componente.
+- En **Vista general → Mapa de calor** se cuentan las acciones filtradas.
   Cada actividad, operativo, mesa de trabajo o feria suma
   una presencia por municipio. Se excluyen noticias y no se pondera la población.
   El color se interpola desde verde (1) por amarillo (2) y naranja (5) hasta rojo
@@ -51,3 +51,11 @@ Una misma actividad puede estar asociada a varios municipios. Cada municipio
 recibe una presencia de esa actividad, mientras el contador general y su listado
 mantienen un único registro. El filtro municipal limita la cobertura visible sin
 repartir ni repetir los resultados agregados de la actividad.
+
+## Mapa del Observatorio
+
+La pestaña **Observatorio → Mapa de calor** presenta el mapa de influencia de
+grupos armados de la página 22 de la presentación estratégica de diciembre
+de 2026. La lámina conserva su leyenda y se amplía en coordenadas de imagen.
+Las zonas son las que indica el documento. El visor no calcula posiciones,
+conteos ni límites a partir de las jornadas y no solicita teselas externas.

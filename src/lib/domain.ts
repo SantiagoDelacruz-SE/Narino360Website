@@ -167,6 +167,7 @@ export type Asset = {
   kind:
     | "evidencia"
     | "diapositiva"
+    | "mapa-influencia"
     | "documento"
     | "publicacion"
     | "comunicacion";

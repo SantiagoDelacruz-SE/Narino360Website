@@ -2690,7 +2690,7 @@ test("La carga de PIN valida el archivo de jornadas, omite repeticiones y rechaz
   await expect(dialog.getByText("Confirmar importación")).toBeDisabled();
 });
 
-test("Facebook institucional y calor satelital exclusivo del Observatorio", async ({
+test("Facebook institucional y mapa de influencia exclusivo del Observatorio", async ({
   page,
 }) => {
   const tile = await sharp({
@@ -2739,6 +2739,34 @@ test("Facebook institucional y calor satelital exclusivo del Observatorio", asyn
     return opened;
   });
   expect(target).toBe("https://www.facebook.com/SubseSeguridadCiudadana");
+  const reportFile = await page.request.post("/api/media", {
+    headers: { Origin: "http://127.0.0.1:3139" },
+    multipart: {
+      kind: "documento",
+      program: "Observatorio",
+      title: "Documento del Observatorio",
+      file: {
+        name: "documento.pdf",
+        mimeType: "application/pdf",
+        buffer: pdfFixture(),
+      },
+    },
+  });
+  expect(reportFile.status()).toBe(201);
+  const upload = await page.request.post("/api/media", {
+    headers: { Origin: "http://127.0.0.1:3139" },
+    multipart: {
+      kind: "mapa-influencia",
+      program: "Observatorio",
+      title: "Mapa de grupos armados",
+      caption: "Cartografía de referencia",
+      file: { name: "mapa.png", mimeType: "image/png", buffer: tile },
+    },
+  });
+  expect(upload.status()).toBe(201);
+  await page.reload();
+  await nav.getByText("Observatorio", { exact: true }).click();
+  await expect(page.getByRole("tab", { name: "Mapa de calor" })).toBeVisible();
   const rows = [
     ["Observatorio", "Mesa de trabajo", "Mesa técnica del Observatorio"],
     ["Observatorio", "Noticia", "Comunicado del Observatorio"],
@@ -2773,19 +2801,30 @@ test("Facebook institucional y calor satelital exclusivo del Observatorio", asyn
     "Documentos",
     "Mapa de calor",
   ]);
+  const panel = page.locator(".influence-panel");
   await page.getByRole("tab", { name: "Mapa de calor" }).click();
-  await expect(page.locator(".leaflet-heatmap-layer")).toBeVisible();
-  for (const name of [
-    "World_Imagery",
-    "World_Boundaries_and_Places",
-    "World_Transportation",
-  ])
-    await expect.poll(() => providers.has(name)).toBe(true);
-  await expect(page.locator(".map-record")).toHaveCount(1);
-  await expect(page.locator(".map-record")).toContainText(
-    "Mesa técnica del Observatorio",
-  );
-  await expect(page.locator(".municipal-marker")).toHaveCount(0);
+  await expect(
+    panel.getByRole("heading", { name: "Mapa de grupos armados" }),
+  ).toBeVisible();
+  await expect(panel.getByRole("listitem")).toHaveCount(5);
+  const image = panel.locator(".leaflet-image-layer");
+  await expect(image).toHaveJSProperty("naturalWidth", 256);
+  const width = () => image.evaluate((el) => el.getBoundingClientRect().width);
+  const original = await width();
+  await panel.getByRole("button", { name: "Acercar mapa" }).click();
+  await expect.poll(width).toBeGreaterThan(original);
+  await panel.getByRole("button", { name: "Ajustar" }).click();
+  await expect.poll(width).toBe(original);
+  expect(providers.has("World_Imagery")).toBe(false);
+  await expect(
+    page.locator(".municipal-marker, .map-record, .leaflet-heatmap-layer"),
+  ).toHaveCount(0);
+  await page.setViewportSize({ width: 390, height: 850 });
+  await expect
+    .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
+    .toBe(390);
+  await expect(image).toBeVisible();
+  await page.setViewportSize({ width: 1280, height: 900 });
   const meetings = page.getByRole("tab", { name: "Mesas de trabajo" });
   await meetings.click();
   await page.getByRole("button", { name: "Ver detalle", exact: true }).click();
