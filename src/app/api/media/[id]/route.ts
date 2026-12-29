@@ -5,7 +5,6 @@ import {
   readAssets,
   assetPath,
   canViewAsset,
-  isObservatoryMap,
 } from "@/lib/media";
 import { ensureThumbnail } from "@/lib/images";
 import { identity, errorResponse } from "@/lib/http";
@@ -50,7 +49,7 @@ export async function GET(
       const headers: Record<string, string> = {
         "Content-Type": isPdf ? "application/pdf" : "image/webp",
         "Content-Length": String(info.size),
-        "Cache-Control": isObservatoryMap(asset)
+        "Cache-Control": !canViewAsset("Invitado", asset)
           ? "private, no-store"
           : "private, no-cache",
         Vary: "Cookie",

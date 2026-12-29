@@ -33,8 +33,8 @@ No pueden modificar información. Las cuentas institucionales ingresan como
 | ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Consulta      | Ver tablero, mapa, jornadas, evidencias, presentación y publicaciones; filtrar, exportar y descargar. Cuenta con credenciales para el gobernador, secretarios y otros funcionarios que solo necesitan consultar. |
 | Editor        | Consultar y gestionar jornadas y archivos.                                                                                                                                                                       |
-| Observatorio | Lectura general y consulta del visor restringido de Delitos. |
-| Lector de Observatorio | Lectura general y consulta del visor restringido de Delitos. |
+| Observatorio | Lectura general. Este perfil es distinto de Lector de Observatorio y no da acceso al componente. |
+| Lector de Observatorio | Lectura general y consulta del componente Observatorio, incluidos sus documentos, mapa y Delitos. |
 | Administrador | Actualización de la matriz de delitos, gestión completa, creación de cuentas, auditoría y eliminación de jornadas.                                                                                                                                      |
 
 Solo el administrador puede crear cuentas desde **Mi cuenta y acceso → Gestionar
@@ -63,11 +63,20 @@ propio acceso, volverás a la pantalla de ingreso. El servidor conserva al menos
 un administrador activo y registra los cambios en auditoría con sus valores
 anteriores y nuevos.
 
+## Acceso al componente Observatorio
+
+Solo **Administrador** y **Lector de Observatorio** tienen acceso al componente.
+Para Invitado, Consulta, Editor y Observatorio se ocultan el menú, la tarjeta,
+los filtros y los datos del componente en los listados, resúmenes y exportaciones.
+Los enlaces directos al componente vuelven a Vista general. El servidor comprueba
+los permisos en la carga inicial, las API, las descargas y las modificaciones.
+Los boletines históricos sin asignación también quedan protegidos.
+
 ## Visor de delitos
 
-En **Observatorio → Delitos**, Administración, Observatorio y Lector de Observatorio
+En **Observatorio → Delitos**, Administrador y Lector de Observatorio
 consultan las cifras por fecha, delito, municipio, sexo, grupo de edad y zona.
-Invitado, Consulta y Editor carecen de acceso. El servidor comprueba el rol en
+Invitado, Consulta, Editor y Observatorio carecen de acceso. El servidor comprueba el rol en
 cada solicitud. El administrador asigna el rol en **Mi cuenta y acceso → Gestionar
 cuentas institucionales → Editar acceso**.
 
@@ -133,7 +142,7 @@ si el período incluye meses parciales.
   recargar. El enlace antiguo `#territorio` abre Vista general y `#observatorio`
   abre los documentos del componente Observatorio cuando los hay. Su pestaña **Mapa de calor**
   muestra la cartografía de influencia de grupos armados de la presentación
-  de diciembre de 2026 (página 22), con sus convenciones y zoom. Solo Administrador, Observatorio y
+  de diciembre de 2026 (página 22), con sus convenciones y zoom. Solo Administrador y
   Lector de Observatorio pueden consultar este mapa y la diapositiva original
   de diciembre. La restricción abarca la página inicial, el catálogo, las
   miniaturas y los enlaces directos. La vista general mantiene la recurrencia de acciones.
@@ -242,8 +251,8 @@ si el período incluye meses parciales.
   conservan su título propio y su descripción por separado.
   El visor PDF permite cambiar de página y ajustar el zoom, se ejecuta en el
   navegador y utiliza recursos de la propia aplicación. Las descargas mantienen
-  la autenticación y sus encabezados de seguridad. Administrador y Editor cargan
-  y eliminan; Consulta e Invitado consultan, previsualizan y descargan.
+  la autenticación y sus encabezados de seguridad. Solo el administrador gestiona los archivos del Observatorio. Los demás componentes
+  conservan sus permisos de lectura y edición.
 - Paleta institucional: amarillo `#FFD500` y verde `#10A13B`, con azul claro
   `#80BEFF`, azul `#0071AC`, café `#896633`, rojo `#DA1C24`, negro y blanco
   como colores secundarios.
@@ -292,7 +301,7 @@ jornada, municipio y componente. Los filtros de fecha de archivos usan la fecha 
 carga; los de jornadas usan la fecha de ejecución.
 
 En **Observatorio → Documentos** usa **Editar título y sección** para actualizar
-un PDF sin volver a cargarlo. Administrador y Editor pueden hacerlo. Solo el
+un PDF sin volver a cargarlo. En este componente lo hace el administrador. Solo el
 administrador puede crear, renombrar o eliminar secciones compartidas entre los
 componentes. Antes de eliminar una sección hay que mover sus publicaciones.
 «Otros productos» se reserva para documentos que carecen de sección.
@@ -300,7 +309,7 @@ componentes. Antes de eliminar una sección hay que mover sus publicaciones.
 En **Cargar publicación** sube el PDF, elige una sección
 e indica la fecha de publicación. Los filtros usan esa fecha, independientemente
 del día en que se cargó el archivo. El selector **Componente del archivo** permite
-publicarlo en cualquiera de los cuatro componentes. Los boletines anteriores sin
+publicarlo en cualquiera de los componentes autorizados. Los boletines anteriores sin
 componente siguen en Observatorio. Los PDF del mural conservan ese acceso y,
 cuando están asociados a un componente o a una jornada suya, también aparecen en
 sus documentos. **Componentes → Todos los PDF** permite consultar incluso los

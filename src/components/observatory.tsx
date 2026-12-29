@@ -55,6 +55,7 @@ import {
   normalize,
   canEditContent,
   canViewRestrictedObservatory,
+  canViewComponent,
   ACCOUNT_ROLES,
   type AccountRole,
   type Activity,
@@ -159,16 +160,35 @@ export default function Observatory({
     [error, setError] = useState("");
   const [sessionExpired, setSessionExpired] = useState(false);
   const canEdit = canEditContent(user.role);
+  const observatoryAllowed = canViewRestrictedObservatory(user.role);
+  const components = useMemo(
+    () => COMPONENTS.filter((name) => canViewComponent(user.role, name)),
+    [user.role],
+  );
+  const visibleNavigation = navigation.filter(
+    (item) => item.id !== "observatorio" || observatoryAllowed,
+  );
   useEffect(() => {
     const update = () => {
       const [route, selected, section] = window.location.hash
         .slice(1)
         .split("/");
+      if (
+        !observatoryAllowed &&
+        (route === "observatorio" ||
+          (route === "componentes" && selected === "observatorio"))
+      ) {
+        window.history.replaceState(null, "", "#resumen");
+        setComponent(null);
+        setShowImpacts(false);
+        setTab("resumen");
+        return;
+      }
       setShowImpacts(section === "impactos");
       let value = route;
       if (value === "componentes")
         setComponent(
-          COMPONENTS.find(
+          components.find(
             (name) =>
               normalize(name).replace(/\s+/g, "-") ===
               (selected === "piscc" ? "accion-unificada" : selected),
@@ -193,7 +213,7 @@ export default function Observatory({
       window.removeEventListener("popstate", update);
       window.removeEventListener(SESSION_EXPIRED_EVENT, expire);
     };
-  }, [user.role]);
+  }, [user.role, components, observatoryAllowed]);
   const filtered = useMemo(
     () =>
       activities.filter(
@@ -385,7 +405,7 @@ export default function Observatory({
         </div>
         <div className="nav-label">ESPACIO DE TRABAJO</div>
         <nav aria-label="Navegación principal">
-          {navigation.map((item) => (
+          {visibleNavigation.map((item) => (
             <button
               key={item.id}
               onClick={() => navigate(item.id)}
@@ -432,7 +452,7 @@ export default function Observatory({
             <Menu size={22} />
           </button>
           <div className="breadcrumb">
-            Observatorio <ChevronRight size={13} />
+            Nariño 360 <ChevronRight size={13} />
             <strong>{title}</strong>
           </div>
           <div className="topbar-right">
@@ -602,7 +622,7 @@ export default function Observatory({
                     }}
                   >
                     <option value="">Todos los componentes</option>
-                    {COMPONENTS.map((p) => (
+                    {components.map((p) => (
                       <option key={p}>{p}</option>
                     ))}
                   </select>
@@ -916,7 +936,8 @@ export default function Observatory({
                 </aside>
               </div>
               <section className="program-grid">
-                {COMPONENTS.map((p, i) => {
+                {components.map((p) => {
+                  const i = COMPONENTS.indexOf(p);
                   const Icon = programIcons[i],
                     rows = filtered.filter((a) => a.program === p);
                   const metrics = [
@@ -1253,9 +1274,7 @@ export default function Observatory({
               assets={assets}
               canEdit={canEdit}
               isAdmin={user.role === "Administrador"}
-              restrictedObservatoryAllowed={canViewRestrictedObservatory(
-                user.role,
-              )}
+              restrictedObservatoryAllowed={observatoryAllowed}
               impactComponents={[
                 ...new Set(impactReports.map((r) => r.component)),
               ]}
@@ -1322,7 +1341,7 @@ export default function Observatory({
         <Modal
           title={
             modal.kind === "publicacion"
-              ? "Cargar publicación del observatorio"
+              ? "Cargar publicación en PDF"
               : modal.kind === "diapositiva"
                 ? "Cargar diapositivas"
                 : modal.kind === "documento"
@@ -1444,7 +1463,7 @@ export default function Observatory({
   );
   return (
     <PublicationContext
-      value={{ sections, admin: user.role === "Administrador" }}
+      value={{ components, sections, admin: user.role === "Administrador" }}
     >
       {workspace}
     </PublicationContext>
@@ -1649,7 +1668,7 @@ function Account({ user }: { user: Identity }) {
       )}
       {user.role === "Invitado" ? (
         <div className="notice">
-          Tu acceso permite consultar el observatorio. Solicita una cuenta
+          Tu acceso permite consultar la información general de Nariño 360. Solicita una cuenta
           institucional al administrador para registrar o editar información.
         </div>
       ) : (
@@ -1975,8 +1994,7 @@ function UserManagement() {
           </label>
           <p className="form-help">
             Consulta permite leer la información general. Editor permite
-            gestionar jornadas y archivos. Solo Observatorio, Lector de
-            Observatorio y Administrador pueden consultar Delitos.
+            gestionar jornadas y archivos. Solo Lector de Observatorio y Administrador pueden consultar el componente Observatorio.
             Administración gestiona las cuentas y actualiza la matriz.
           </p>
           <label>

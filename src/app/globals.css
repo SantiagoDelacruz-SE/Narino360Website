@@ -3319,6 +3319,12 @@ td small {
   background: white;
   box-shadow: 0 3px 12px #0002;
 }
+@media (min-width: 1201px) {
+  .program-grid:has(> :nth-child(3):last-child),
+  .component-grid:has(> :nth-child(3):last-child) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
 @media (max-width: 1200px) {
   .kpi-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));

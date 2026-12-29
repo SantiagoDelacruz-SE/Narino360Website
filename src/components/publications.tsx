@@ -291,9 +291,11 @@ export default function Publications({
         <div>
           <div className="overline">CONOCIMIENTO PARA EL TERRITORIO</div>
           <h2>
-            {!component || component === "Observatorio"
-              ? "Boletines y productos del observatorio"
-              : "Documentos de " + component}
+            {!component
+              ? "Documentos de los componentes"
+              : component === "Observatorio"
+                ? "Boletines y productos del observatorio"
+                : "Documentos de " + component}
           </h2>
           <p>
             Consulta los análisis y publicaciones de paz, seguridad y

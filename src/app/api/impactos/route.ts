@@ -22,8 +22,8 @@ import {
 export const runtime = "nodejs";
 export async function GET() {
   try {
-    await identity();
-    return NextResponse.json({ reports: listImpactReports() });
+    const user = await identity();
+    return NextResponse.json({ reports: listImpactReports(user.role) });
   } catch (e) {
     return errorResponse(e);
   }

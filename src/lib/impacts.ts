@@ -1,7 +1,14 @@
 import { audit, db } from "./db";
 import { randomUUID } from "node:crypto";
-import { readAssets } from "./media";
-import { AppError, COUNCIL, recordTypeOf } from "./domain";
+import { readAssets, canViewAsset } from "./media";
+import {
+  AppError,
+  COUNCIL,
+  recordTypeOf,
+  type Role,
+  canViewComponent,
+  requireComponentAccess,
+} from "./domain";
 import { reportTotal } from "./impact-domain";
 import type {
   Delivery,
@@ -38,18 +45,20 @@ function transaction<T>(work: () => T): T {
     throw error;
   }
 }
-export function listImpactReports(): ImpactReport[] {
+export function listImpactReports(role: Role): ImpactReport[] {
   return (
     db()
       .prepare(
         "SELECT i.*, (SELECT COUNT(*) FROM donacion_entregas e WHERE e.report_id=i.id) AS delivery_count FROM impactos_informes i ORDER BY i.id DESC",
       )
       .all() as (Row & { delivery_count: number })[]
-  ).map((row) => ({
-    ...JSON.parse(row.payload),
-    ...metadata(row),
-    deliveryCount: row.delivery_count,
-  }));
+  )
+    .map((row) => ({
+      ...JSON.parse(row.payload),
+      ...metadata(row),
+      deliveryCount: row.delivery_count,
+    }))
+    .filter((report) => canViewComponent(role, report.component));
 }
 export function listDeliveries(reportId: number): Delivery[] {
   const links = db()
@@ -79,7 +88,8 @@ export function listDeliveries(reportId: number): Delivery[] {
     activityIds: byDelivery.get(row.id) ?? [],
   }));
 }
-function checkSource(report: ImpactReportInput) {
+function checkSource(report: ImpactReportInput, role: Role) {
+  requireComponentAccess(role, report.component);
   if (report.overview) {
     const find = db().prepare("SELECT payload FROM jornadas WHERE id=?");
     let overlap = 0;
@@ -88,6 +98,7 @@ function checkSource(report: ImpactReportInput) {
       const activity = row && JSON.parse(row.payload);
       if (
         !activity ||
+        !canViewComponent(role, activity.program) ||
         ["Noticia", COUNCIL].includes(recordTypeOf(activity)) ||
         !activity.people
       )
@@ -105,20 +116,29 @@ function checkSource(report: ImpactReportInput) {
     report.sourceAssetId &&
     !readAssets().some(
       (asset) =>
-        asset.id === report.sourceAssetId && asset.filename.endsWith(".pdf"),
+        asset.id === report.sourceAssetId &&
+        asset.filename.endsWith(".pdf") &&
+        canViewAsset(role, asset),
     )
   )
     throw new AppError("Selecciona un PDF existente como soporte.");
 }
-function reportRow(id: number) {
+function findReport(id: number, role: Role) {
   const row = db()
     .prepare("SELECT * FROM impactos_informes WHERE id=?")
     .get(id) as Row | undefined;
-  if (!row) throw new AppError("Informe no encontrado.", 404);
-  return JSON.parse(row.payload) as ImpactReportInput;
+  if (!row) return null;
+  const report = JSON.parse(row.payload) as ImpactReportInput;
+  requireComponentAccess(role, report.component);
+  return report;
 }
-function insertReport(input: ImpactReportInput, actor: string) {
-  checkSource(input);
+function reportRow(id: number, role: Role) {
+  const report = findReport(id, role);
+  if (!report) throw new AppError("Informe no encontrado.", 404);
+  return report;
+}
+function insertReport(input: ImpactReportInput, actor: string, role: Role) {
+  checkSource(input, role);
   if (
     db()
       .prepare("SELECT id FROM impactos_informes WHERE source_key=?")
@@ -136,8 +156,18 @@ function insertReport(input: ImpactReportInput, actor: string) {
       .run(input.sourceKey, JSON.stringify(input), actor).lastInsertRowid,
   );
 }
-function checkDelivery(input: DeliveryInput, id?: number) {
-  const report = reportRow(input.reportId);
+export function visibleDeliveries(reportId: number, role: Role) {
+  return findReport(reportId, role) ? listDeliveries(reportId) : [];
+}
+function checkDelivery(input: DeliveryInput, role: Role, id?: number) {
+  const report = reportRow(input.reportId, role);
+  if (id !== undefined) {
+    const previous = db()
+      .prepare("SELECT report_id FROM donacion_entregas WHERE id=?")
+      .get(id);
+    if (!previous) throw new AppError("Entrega no encontrada.", 404);
+    reportRow(Number(previous.report_id), role);
+  }
   if (!report.lines.some((line) => line.id === input.lineId))
     throw new AppError("La línea no pertenece al informe.");
   if (
@@ -163,17 +193,19 @@ function checkDelivery(input: DeliveryInput, id?: number) {
     const row = db()
       .prepare("SELECT payload FROM jornadas WHERE id=?")
       .get(activityId) as { payload: string } | undefined;
+    const activity = row && JSON.parse(row.payload);
     if (
-      !row ||
-      ["Noticia", COUNCIL].includes(recordTypeOf(JSON.parse(row.payload)))
+      !activity ||
+      !canViewComponent(role, activity.program) ||
+      ["Noticia", COUNCIL].includes(recordTypeOf(activity))
     )
       throw new AppError(
         "Selecciona una jornada existente que admita entregas.",
       );
   }
 }
-function insertDelivery(input: DeliveryInput, actor: string) {
-  checkDelivery(input);
+function insertDelivery(input: DeliveryInput, actor: string, role: Role) {
+  checkDelivery(input, role);
   const id = Number(
     db()
       .prepare(
@@ -204,13 +236,13 @@ function writeLinks(id: number, activityIds: number[]) {
 export function saveImpactReport(
   input: ImpactReportInput,
   actor: string,
-  role: string,
+  role: Role,
   id?: number,
 ) {
   return transaction(() => {
-    checkSource(input);
     if (id !== undefined) {
-      const previous = reportRow(id);
+      checkSource(input, role);
+      const previous = reportRow(id, role);
       if (previous.sourceKey !== input.sourceKey)
         throw new AppError("Conserva el identificador original del informe.");
       const referenced = listDeliveries(id).map((d) => d.lineId);
@@ -240,7 +272,7 @@ export function saveImpactReport(
           "UPDATE impactos_informes SET payload=?,updated_at=datetime('now') WHERE id=?",
         )
         .run(JSON.stringify(input), id);
-    } else id = insertReport(input, actor);
+    } else id = insertReport(input, actor, role);
     audit(actor, role, "impacto.guardado", String(id));
     return id;
   });
@@ -248,12 +280,12 @@ export function saveImpactReport(
 export function importImpactReport(
   input: ImpactImport,
   actor: string,
-  role: string,
+  role: Role,
 ) {
   return transaction(() => {
-    const id = insertReport(input.report, actor);
+    const id = insertReport(input.report, actor, role);
     for (const delivery of input.deliveries)
-      insertDelivery({ ...delivery, reportId: id }, actor);
+      insertDelivery({ ...delivery, reportId: id }, actor, role);
     audit(
       actor,
       role,
@@ -266,12 +298,12 @@ export function importImpactReport(
 export function saveDelivery(
   input: DeliveryInput,
   actor: string,
-  role: string,
+  role: Role,
   id?: number,
 ) {
   return transaction(() => {
-    checkDelivery(input, id);
     if (id !== undefined) {
+      checkDelivery(input, role, id);
       const result = db()
         .prepare(
           "UPDATE donacion_entregas SET report_id=?,act_number=?,activity_id=?,payload=?,updated_at=datetime('now') WHERE id=?",
@@ -285,14 +317,14 @@ export function saveDelivery(
         );
       if (!result.changes) throw new AppError("Entrega no encontrada.", 404);
       writeLinks(id, input.activityIds);
-    } else id = insertDelivery(input, actor);
+    } else id = insertDelivery(input, actor, role);
     audit(actor, role, "entrega.guardada", String(id));
     return id;
   });
 }
-export function deleteImpactReport(id: number, actor: string, role: string) {
+export function deleteImpactReport(id: number, actor: string, role: Role) {
   transaction(() => {
-    reportRow(id);
+    reportRow(id, role);
     db().prepare("DELETE FROM impactos_informes WHERE id=?").run(id);
     audit(actor, role, "impacto.eliminado", String(id));
   });

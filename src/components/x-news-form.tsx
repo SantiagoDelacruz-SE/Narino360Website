@@ -1,7 +1,7 @@
 "use client";
+import { useVisibleComponents } from "./publication-context";
 import { useState } from "react";
 import {
-  COMPONENTS,
   MUNICIPALITIES,
   X_ACCOUNT,
   X_HASHTAG,
@@ -17,6 +17,7 @@ export default function XNewsForm({
   component?: Component;
   onSaved: () => Promise<void>;
 }) {
+  const components = useVisibleComponents();
   const [url, setUrl] = useState("");
   const [preview, setPreview] = useState<Preview | null>(null);
   const [busy, setBusy] = useState(false);
@@ -170,7 +171,7 @@ export default function XNewsForm({
               Componente
               <select name="program" required defaultValue={component || ""}>
                 <option value="">Selecciona un componente</option>
-                {COMPONENTS.map((p) => (
+                {components.map((p) => (
                   <option key={p}>{p}</option>
                 ))}
               </select>

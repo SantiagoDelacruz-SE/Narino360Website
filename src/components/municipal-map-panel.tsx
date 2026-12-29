@@ -1,8 +1,8 @@
 "use client";
+import { useVisibleComponents } from "./publication-context";
 import { useId, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import {
-  COMPONENTS,
   COUNCIL,
   recordTypeOf,
   activityMunicipalities,
@@ -34,6 +34,7 @@ export default function MunicipalMapPanel({
   onOpen: (activity: Activity) => void;
   municipality?: string;
 }) {
+  const components = useVisibleComponents();
   const [heat, setHeat] = useState(false);
   const [selected, setSelected] = useState("");
   const municipalitySelectId = useId();
@@ -129,7 +130,7 @@ export default function MunicipalMapPanel({
                     {band.label}
                   </span>
                 ))
-              : COMPONENTS.map((component) => (
+              : components.map((component) => (
                   <span key={component}>
                     <i style={{ background: COMPONENT_COLORS[component] }} />
                     {component}

@@ -1,7 +1,7 @@
 "use client";
+import { useVisibleComponents } from "./publication-context";
 import { useState } from "react";
 import {
-  COMPONENTS,
   MUNICIPALITIES,
   RECORD_TYPES,
   COUNCIL,
@@ -27,6 +27,7 @@ export default function PinImport({
   onClose: () => void;
   onSaved: () => Promise<void>;
 }) {
+  const components = useVisibleComponents();
   const [batch, setBatch] = useState<ActivityInput[] | null>(null);
   const [source, setSource] = useState("");
   const [rows, setRows] = useState<PinRow[]>(initialRows);
@@ -307,7 +308,7 @@ export default function PinImport({
                     }
                   >
                     <option value="">Selecciona</option>
-                    {COMPONENTS.map((t) => (
+                    {components.map((t) => (
                       <option key={t}>{t}</option>
                     ))}
                   </select>

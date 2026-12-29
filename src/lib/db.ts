@@ -2,7 +2,15 @@ import { DatabaseSync } from "node:sqlite";
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { duplicateChecker } from "./pins";
-import { AppError, COUNCIL, type Activity, type ActivityInput } from "./domain";
+import {
+  AppError,
+  COUNCIL,
+  canViewComponent,
+  requireComponentAccess,
+  type Role,
+  type Activity,
+  type ActivityInput,
+} from "./domain";
 import { migrateUserRoles, migratePiscc } from "./migrations";
 import { ensureImpactSchema } from "./impact-schema";
 import { ensureFonsetSchema } from "./fonset-schema";
@@ -59,16 +67,30 @@ export function listActivities(): Activity[] {
     updatedAt: r.updated_at,
   }));
 }
+export function visibleActivities(role: Role) {
+  return listActivities().filter((row) => canViewComponent(role, row.program));
+}
+
+export function requireActivityAccess(role: Role, id: number) {
+  const row = db().prepare("SELECT payload FROM jornadas WHERE id=?").get(id);
+  if (!row) throw new AppError("Jornada no encontrada.", 404);
+  const previous = JSON.parse(String(row.payload)) as ActivityInput;
+  requireComponentAccess(role, previous.program);
+  return previous;
+}
+
 export function saveActivities(
   items: ActivityInput[],
   actor: string,
-  role: string,
+  role: Role,
   id?: number,
   batch = false,
 ) {
   const d = db();
   d.exec("BEGIN IMMEDIATE");
   try {
+    if (id !== undefined) requireActivityAccess(role, id);
+    for (const row of items) requireComponentAccess(role, row.program);
     const sources = new Set<string>();
     for (const { xUrl } of items) {
       if (!xUrl) continue;

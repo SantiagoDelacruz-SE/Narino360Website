@@ -54,8 +54,8 @@ repartir ni repetir los resultados agregados de la actividad.
 
 ## Mapa del Observatorio
 
-La pestaña **Observatorio → Mapa de calor**, reservada a Administrador,
-Observatorio y Lector de Observatorio, presenta el mapa de influencia de
+La pestaña **Observatorio → Mapa de calor**, reservada a Administrador
+y Lector de Observatorio, presenta el mapa de influencia de
 grupos armados de la página 22 de la presentación estratégica de diciembre
 de 2026. La lámina conserva su leyenda y se amplía en coordenadas de imagen.
 Las zonas son las que indica el documento. El visor no calcula posiciones,

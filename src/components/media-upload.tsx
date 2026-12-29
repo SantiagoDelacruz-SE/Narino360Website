@@ -7,7 +7,6 @@ import {
   COUNCIL,
   bulletinTitle,
   activityMunicipalities,
-  COMPONENTS,
   type Component,
   type Activity,
   type Asset,
@@ -32,13 +31,16 @@ export default function MediaUpload({
   onSaved: () => Promise<void>;
   onRefresh: () => Promise<void>;
 }) {
-  const { sections } = useContext(PublicationContext);
+  const { sections, components } = useContext(PublicationContext);
   const [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [progress, setProgress] = useState(""),
     [batch, setBatch] = useState<UploadBatch | null>(null);
   const [program, setProgram] = useState<string>(
-    initialProgram ?? (kind === "publicacion" ? "Observatorio" : ""),
+    initialProgram ??
+      (kind === "publicacion" && components.includes("Observatorio")
+        ? "Observatorio"
+        : ""),
   );
   const [section, setSection] = useState("");
   const [date, setDate] = useState("");
@@ -180,7 +182,7 @@ export default function MediaUpload({
         <div className="notice">
           {" "}
           {kind === "publicacion"
-            ? "Publica boletines y otros productos del observatorio en PDF. Indica su tipo y fecha de publicación para facilitar la consulta."
+            ? "Publica documentos en PDF. Indica su tipo y fecha de publicación para facilitar la consulta."
             : kind === "diapositiva"
               ? "Selecciona hasta 100 diapositivas, preferiblemente en formato 16:9. Se cargarán de una en una, ordenadas por nombre (01, 02, 03…)."
               : "Los archivos se guardan por separado de la base de datos y estarán disponibles para los usuarios con sesión."}
@@ -257,7 +259,7 @@ export default function MediaUpload({
               onChange={(e) => setProgram(e.target.value)}
             >
               <option value="">Sin componente asociado</option>
-              {COMPONENTS.map((name) => (
+              {components.map((name) => (
                 <option key={name}>{name}</option>
               ))}
             </select>

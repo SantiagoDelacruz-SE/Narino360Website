@@ -118,11 +118,14 @@ export function isAccountRole(value: unknown): value is AccountRole {
   return ACCOUNT_ROLES.some((role) => role === value);
 }
 export function canViewRestrictedObservatory(role: Role) {
-  return (
-    role === "Administrador" ||
-    role === "Observatorio" ||
-    role === "Lector de Observatorio"
-  );
+  return role === "Administrador" || role === "Lector de Observatorio";
+}
+export function canViewComponent(role: Role, component: string | null) {
+  return component !== "Observatorio" || canViewRestrictedObservatory(role);
+}
+export function requireComponentAccess(role: Role, component: string | null) {
+  if (!canViewComponent(role, component))
+    throw new AppError("Acceso restringido.", 403);
 }
 export function canEditContent(role: Role) {
   return role === "Administrador" || role === "Editor";
@@ -286,7 +289,7 @@ export function hasLocation(
   );
 }
 export function assetComponent(
-  asset: Asset,
+  asset: Pick<Asset, "kind" | "program" | "activityId">,
   activities: readonly Pick<Activity, "id" | "program">[] = [],
 ): Component | null {
   const assigned = COMPONENTS.find(

@@ -7,13 +7,14 @@ import {
 } from "node:fs";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
-import { dataDir, listActivities } from "./db";
+import { dataDir, db, listActivities } from "./db";
 import {
   assetComponent,
   bulletinTitle,
   PUBLICATION_TYPES,
   currentComponent,
   canViewRestrictedObservatory,
+  type Activity,
   type Role,
   type Asset,
 } from "./domain";
@@ -42,19 +43,41 @@ export function isObservatoryMap(asset: { kind: string; title: string }) {
       asset.title === "Nariño 360 · Diciembre de 2026 · 22")
   );
 }
-export function canViewAsset(role: Role, asset: Asset) {
-  return !isObservatoryMap(asset) || canViewRestrictedObservatory(role);
+type AssetScope = Pick<Asset, "kind" | "program" | "activityId" | "title">;
+function linkedActivity(id: number) {
+  return db()
+    .prepare(
+      "SELECT id, json_extract(payload, '$.program') AS program FROM jornadas WHERE id=?",
+    )
+    .all(id) as Pick<Activity, "id" | "program">[];
+}
+export function canViewAsset(
+  role: Role,
+  asset: AssetScope,
+  activities?: readonly Pick<Activity, "id" | "program">[],
+) {
+  if (canViewRestrictedObservatory(role)) return true;
+  if (isObservatoryMap(asset)) return false;
+  const linked =
+    activities ?? (asset.activityId ? linkedActivity(asset.activityId) : []);
+  return (
+    assetComponent(asset, linked) !== "Observatorio" &&
+    (!asset.activityId ||
+      !linked.some(
+        (a) => a.id === asset.activityId && a.program === "Observatorio",
+      ))
+  );
 }
 
 // Project legacy titles on read. Unrelated saves leave their metadata untouched.
 export function publicationCatalog(role: Role) {
   const catalog = readCatalog();
-  catalog.assets = catalog.assets.filter((asset) => canViewAsset(role, asset));
-  const linked = catalog.assets.some(
-    (a) => a.kind === "publicacion" && !a.program && a.activityId,
-  )
+  const linked = catalog.assets.some((a) => a.activityId)
     ? listActivities()
     : [];
+  catalog.assets = catalog.assets.filter((asset) =>
+    canViewAsset(role, asset, linked),
+  );
   for (const asset of catalog.assets) {
     if (asset.kind !== "publicacion" || !asset.publicationDate) continue;
     const title = bulletinTitle(

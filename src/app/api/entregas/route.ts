@@ -9,16 +9,16 @@ import {
 } from "@/lib/http";
 import { AppError } from "@/lib/domain";
 import { positiveId, validateDelivery } from "@/lib/impact-domain";
-import { deleteDelivery, listDeliveries, saveDelivery } from "@/lib/impacts";
+import { deleteDelivery, visibleDeliveries, saveDelivery } from "@/lib/impacts";
 export const runtime = "nodejs";
 export async function GET(request: Request) {
   try {
-    await identity();
+    const user = await identity();
     const id = positiveId(
       Number(new URL(request.url).searchParams.get("reportId")),
       "Informe",
     );
-    return NextResponse.json({ deliveries: listDeliveries(id) });
+    return NextResponse.json({ deliveries: visibleDeliveries(id, user.role) });
   } catch (e) {
     return errorResponse(e);
   }

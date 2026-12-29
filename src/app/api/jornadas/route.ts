@@ -1,7 +1,13 @@
 import { previewXPost } from "@/lib/x-news";
 import { validatePin } from "@/lib/pins";
 import { NextResponse } from "next/server";
-import { listActivities, saveActivities, db, audit } from "@/lib/db";
+import {
+  visibleActivities,
+  requireActivityAccess,
+  saveActivities,
+  db,
+  audit,
+} from "@/lib/db";
 import {
   body,
   identity,
@@ -14,8 +20,8 @@ import { AppError, COUNCIL, validateActivity } from "@/lib/domain";
 export const runtime = "nodejs";
 export async function GET() {
   try {
-    await identity();
-    return NextResponse.json({ activities: listActivities() });
+    const user = await identity();
+    return NextResponse.json({ activities: visibleActivities(user.role) });
   } catch (e) {
     return errorResponse(e);
   }
@@ -56,11 +62,7 @@ export async function PUT(request: Request) {
     const value = await body(request);
     if (!Number.isSafeInteger(value.id) || value.id < 1)
       throw new AppError("Identificador no válido.");
-    const row = db()
-      .prepare("SELECT payload FROM jornadas WHERE id=?")
-      .get(value.id) as { payload: string } | undefined;
-    if (!row) throw new AppError("Jornada no encontrada.", 404);
-    const previous = JSON.parse(row.payload);
+    const previous = requireActivityAccess(user.role, value.id);
     if ((previous.recordType === COUNCIL) !== (value.recordType === COUNCIL))
       throw new AppError(
         "Los consejos se registran por separado de las demás jornadas.",
@@ -69,7 +71,7 @@ export async function PUT(request: Request) {
     if (
       previous.recordType !== COUNCIL &&
       value.municipalities === undefined &&
-      previous.municipalities?.length > 1
+      (previous.municipalities?.length ?? 0) > 1
     ) {
       if (value.municipality !== previous.municipality)
         throw new AppError(

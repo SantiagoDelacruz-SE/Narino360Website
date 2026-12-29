@@ -94,12 +94,12 @@ export default function ComponentsHub({
   );
   const [library, setLibrary] = useState(false);
   const tabId = useId();
-  if (!component)
+  if (!component || (component === "Observatorio" && !restrictedObservatoryAllowed))
     return (
       <section className="components-hub">
         <div className="section-heading">
           <div>
-            <h2>Cuatro componentes, una estrategia</h2>
+            <h2>Componentes de la estrategia</h2>
             <p>
               Entra a cada componente para explorar sus intervenciones,
               novedades y documentos.
@@ -115,6 +115,7 @@ export default function ComponentsHub({
         </div>
         <div className="component-grid">
           {COMPONENTS.map((name, index) => {
+            if (name === "Observatorio" && !restrictedObservatoryAllowed) return null;
             const Icon = icons[index];
             const rows = activities.filter((a) => a.program === name);
             const pdfs = assets.filter(
@@ -153,9 +154,7 @@ export default function ComponentsHub({
                 <h3>{name}</h3>
                 <p>
                   {name === "Observatorio"
-                    ? restrictedObservatoryAllowed
-                      ? "Boletines, investigación y mapa de influencia de grupos armados."
-                      : "Boletines e investigación del Observatorio."
+                    ? "Boletines, investigación y mapa de influencia de grupos armados."
                     : name === "Banco de Alimentos"
                       ? "Atención comunitaria y seguridad alimentaria."
                       : name === "Cultivos para la Paz"

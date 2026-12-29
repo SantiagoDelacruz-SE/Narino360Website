@@ -201,7 +201,7 @@ test("Delitos restringe consulta, importación y reemplazo sin exponer la matriz
       token,
     );
     assert.equal((await request(url, "PUT", payload, token)).status, 403);
-    if (i === 0) {
+    if (role !== "Lector de Observatorio") {
       assert.equal(res.status, 403);
       continue;
     }
@@ -410,8 +410,9 @@ test("El mapa de influencia es una imagen privada independiente de jornadas y di
       ).status,
       201,
     );
-    (index === 0 ? restricted : allowed).push(await login(username));
+    (role === "Lector de Observatorio" ? allowed : restricted).push(await login(username));
   }
+  data.delete("program");
   data.set("kind", "diapositiva");
   async function slide(title: string) {
     data.set("title", title);
@@ -489,6 +490,96 @@ test("El mapa de influencia es una imagen privada independiente de jornadas y di
   );
   assert.equal(
     (await request("/api/media", "DELETE", { id: asset.id }, admin)).status,
+    200,
+  );
+});
+
+test("Observatorio protege jornadas, informes, entregas y archivos vinculados también por ID", async () => {
+  const auth = await import("../src/lib/auth");
+  auth.createUser(
+    "lector-componente",
+    "Lector",
+    password,
+    "Lector de Observatorio",
+  );
+  const reader = await login("lector-componente");
+  const entry = {
+    ...activity,
+    program: "Observatorio",
+    title: "Mesa reservada del componente",
+  };
+  assert.equal(
+    (await request("/api/jornadas", "POST", entry, admin)).status,
+    201,
+  );
+  const id = db.listActivities().find((row) => row.title === entry.title)!.id;
+  const bundle = impactFixture("prueba-" + randomUUID(), 1);
+  bundle.report.component = "Observatorio";
+  bundle.report.title = "Informe reservado del componente";
+  const report = await request("/api/impactos", "POST", bundle, admin);
+  assert.equal(report.status, 201);
+  const reportId = (await report.json()).id;
+  const data = new FormData();
+  data.set("kind", "documento");
+  data.set("activityId", String(id));
+  data.set("title", "Soporte reservado del componente");
+  data.set("file", new Blob(["%PDF-1.4\n%%EOF"]), "prueba.pdf");
+  const saved = await request("/api/media", "POST", data, admin);
+  assert.equal(saved.status, 201);
+  const asset = (await saved.json()).asset;
+  for (const token of [guest, editor, reader, admin]) {
+    const allowed = token === reader || token === admin;
+    for (const [url, title] of [
+      ["/api/jornadas", entry.title],
+      ["/api/media", asset.title],
+      ["/api/impactos", bundle.report.title],
+    ]) {
+      const result = await request(url, "GET", undefined, token);
+      assert.equal(result.status, 200);
+      assert.equal((await result.text()).includes(title), allowed);
+    }
+    const home = await (await request("/", "GET", undefined, token)).text();
+    for (const title of [entry.title, asset.title, bundle.report.title])
+      assert.equal(home.includes(title), allowed);
+    for (const url of [
+      "/api/entregas?reportId=" + reportId,
+      "/api/media/" + asset.id,
+    ])
+      assert.equal(
+        (await request(url, "GET", undefined, token)).status,
+        allowed ? 200 : 403,
+      );
+  }
+  assert.equal((await request("/api/media", "POST", data, editor)).status, 403);
+  assert.equal(
+    (await request("/api/jornadas", "PUT", { ...activity, id }, editor)).status,
+    403,
+  );
+  assert.equal(
+    (await request("/api/jornadas", "POST", entry, editor)).status,
+    403,
+  );
+  assert.equal(
+    (
+      await request(
+        "/api/impactos",
+        "PUT",
+        { ...bundle.report, id: reportId, component: "Acción Unificada" },
+        editor,
+      )
+    ).status,
+    403,
+  );
+  assert.equal(
+    (await request("/api/media", "DELETE", { id: asset.id }, admin)).status,
+    200,
+  );
+  assert.equal(
+    (await request("/api/impactos", "DELETE", { id: reportId }, admin)).status,
+    200,
+  );
+  assert.equal(
+    (await request("/api/jornadas", "DELETE", { id }, admin)).status,
     200,
   );
 });
@@ -1307,7 +1398,11 @@ test("El Observatorio guarda las seis categorías y permite descargas privadas d
       (await request("/api/media", "POST", data, cookie)).status,
       403,
     );
-    const result = await request("/api/media", "POST", data, editor);
+    assert.equal(
+      (await request("/api/media", "POST", data, editor)).status,
+      403,
+    );
+    const result = await request("/api/media", "POST", data, admin);
     assert.equal(result.status, 201, await result.clone().text());
     const { asset } = await result.json();
     assert.equal(asset.publicationType, category);
@@ -1321,19 +1416,30 @@ test("El Observatorio guarda las seis categorías y permite descargas privadas d
     );
     assert.equal(asset.publicationDate, "2026-11-05");
     ids.push(asset.id);
+    for (const token of [cookie, editor]) {
+      assert.equal(
+        (await request("/api/media/" + asset.id, "GET", undefined, token))
+          .status,
+        403,
+      );
+    }
     const download = await request(
       "/api/media/" + asset.id,
       "GET",
       undefined,
-      cookie,
+      admin,
     );
     assert.equal(download.status, 200);
     assert.equal(download.headers.get("content-type"), "application/pdf");
     assert.match(download.headers.get("content-disposition")!, /^attachment;/);
     assert.equal((await request("/api/media/" + asset.id)).status, 401);
   }
-  const { assets } = await (
+  const hidden = await (
     await request("/api/media", "GET", undefined, cookie)
+  ).text();
+  for (const id of ids) assert(!hidden.includes(id));
+  const { assets } = await (
+    await request("/api/media", "GET", undefined, admin)
   ).json();
   assert.equal(
     assets.filter((a: { kind: string }) => a.kind === "publicacion").length,
@@ -1369,7 +1475,7 @@ test("El Observatorio guarda las seis categorías y permite descargas privadas d
   assert.equal(
     await patch(
       { action: "edit", id: thematicId, title: "Análisis regional" },
-      editor,
+      admin,
     ),
     200,
   );
@@ -1388,7 +1494,8 @@ test("El Observatorio guarda las seis categorías y permite descargas privadas d
     section: "Regional",
   };
   assert.equal(await patch(edit, cookie), 403);
-  assert.equal(await patch(edit, editor), 200);
+  assert.equal(await patch(edit, editor), 403);
+  assert.equal(await patch(edit), 200);
   assert.equal(await patch({ action: "delete", section: "Regional" }), 409);
   assert.equal(
     await patch({ action: "rename", section: "Regional", name: "Local" }),
@@ -1401,14 +1508,15 @@ test("El Observatorio guarda las seis categorías y permite descargas privadas d
     renamed.filename,
     assets.find((a: Asset) => a.id === ids[0]).filename,
   );
-  assert.equal(
-    await patch({ ...edit, section: "Boletín diario" }, editor),
-    200,
-  );
+  assert.equal(await patch({ ...edit, section: "Boletín diario" }), 200);
   assert.equal(await patch({ action: "delete", section: "Local" }), 200);
+  assert.equal(
+    (await request("/api/media", "DELETE", { id: ids[0] }, editor)).status,
+    403,
+  );
   for (const id of ids)
     assert.equal(
-      (await request("/api/media", "DELETE", { id }, editor)).status,
+      (await request("/api/media", "DELETE", { id }, admin)).status,
       200,
     );
 });
@@ -1491,7 +1599,7 @@ test("El Observatorio rechaza categorías, fechas y archivos no válidos", async
     form("Boletín diario", "2026-11-05", false),
   ])
     assert.equal(
-      (await request("/api/media", "POST", data, editor)).status,
+      (await request("/api/media", "POST", data, admin)).status,
       400,
     );
   assert.equal(
@@ -1702,6 +1810,7 @@ test("Consulta usa credenciales, lee contenidos y cambia su contraseña, sin per
     if (kind === "publicacion") {
       form.set("publicationType", "Boletín diario");
       form.set("publicationDate", "2026-11-06");
+      form.set("program", "Acción Unificada");
     }
     form.set(
       "file",

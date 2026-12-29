@@ -352,10 +352,10 @@ test("Observatorio permite publicar, filtrar, descargar y eliminar boletines", a
     .click();
   await page.getByRole("button", { name: "Abrir navegación" }).click();
   await page.getByRole("button", { name: "Componentes", exact: true }).click();
-  await page
-    .getByRole("button", { name: "Abrir componente Observatorio", exact: true })
-    .click();
-  await expect(page.locator(".publication-card")).toHaveCount(1);
+  await expect(page.locator(".component-card")).toHaveCount(3);
+  await expect(page.getByRole("button", { name: "Abrir componente Observatorio" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Todos los PDF" }).click();
+  await expect(page.locator(".publication-card")).toHaveCount(0);
   await expect(
     page.getByRole("button", { name: "Cargar publicación", exact: true }),
   ).toHaveCount(0);
@@ -1242,9 +1242,11 @@ test("FONSET y componentes distinguen operativos y ferias; los PDF se leen con p
   ).toHaveCount(0);
   const kpi = (label: string) =>
     page.locator(".kpi-card").filter({ hasText: label }).locator(".kpi-value");
-  const before = Number(
-    (await kpi("Actividades ejecutadas").innerText()).replace(/\./g, ""),
-  );
+  // With no visible records the dashboard omits the entire KPI grid.
+  const initialActivities = kpi("Actividades ejecutadas");
+  const before = (await initialActivities.count())
+    ? Number((await initialActivities.innerText()).replace(/\./g, ""))
+    : 0;
   await page.getByRole("button", { name: "FONSET", exact: true }).click();
   await expect(page.getByText("En construcción", { exact: true })).toHaveCount(
     0,
@@ -1491,15 +1493,15 @@ test("FONSET y componentes distinguen operativos y ferias; los PDF se leen con p
     },
   });
   expect(legacy.status()).toBe(201);
+  const account = { username: "lector-pdf", password: "Clave-Solo-Pruebas-2026" };
+  const created = await page.request.post("/api/usuarios", {
+    headers: { origin },
+    data: { ...account, name: "Lectura PDF", role: "Lector de Observatorio" },
+  });
+  expect(created.status()).toBe(201);
   const visitor = await page.request.post("/api/auth", {
     headers: { origin },
-    data: {
-      action: "guest",
-      firstName: "Lectura",
-      lastName: "PDF",
-      entity: "Prueba",
-      position: "Consulta",
-    },
+    data: { action: "login", ...account },
   });
   expect(visitor.status()).toBe(200);
   await page.goto("/#observatorio");
@@ -3285,7 +3287,7 @@ test("Publicaciones de Comunicación estratégica muestra imágenes, videos y en
   await expect(page.locator(".comm-posts .publication-delete")).toHaveCount(0);
 });
 
-test("Mapa y Delitos solo están disponibles para los roles autorizados", async ({
+test("El componente Observatorio y sus rutas solo están disponibles para los roles autorizados", async ({
   page,
   request,
 }) => {
@@ -3332,13 +3334,34 @@ test("Mapa y Delitos solo están disponibles para los roles autorizados", async 
   await page
     .getByRole("button", { name: "Registrar ingreso y continuar" })
     .click();
-  await page
-    .getByRole("navigation", { name: "Navegación principal" })
-    .getByText("Observatorio", { exact: true })
-    .click();
-  await expect(page.getByRole("tab", { name: "Resumen" })).toBeVisible();
-  await expect(page.getByRole("tab", { name: "Delitos" })).toHaveCount(0);
-  await expect(mapTab).toHaveCount(0);
+  const nav = page.getByRole("navigation", { name: "Navegación principal" });
+  const menu = nav.getByText("Observatorio", { exact: true });
+  async function checkRestricted() {
+    await expect(nav).toBeVisible();
+    await expect(menu).toHaveCount(0);
+    await expect(
+      page
+        .locator(".program-card, .municipal-legend, select option")
+        .filter({ hasText: "Observatorio" }),
+    ).toHaveCount(0);
+    await nav.getByText("Componentes", { exact: true }).click();
+    await expect(page.locator(".component-card")).toHaveCount(3);
+    await expect(
+      page.getByRole("button", { name: "Abrir componente Observatorio" }),
+    ).toHaveCount(0);
+    for (const hash of [
+      "observatorio",
+      "componentes/observatorio",
+      "componentes/observatorio/impactos",
+    ]) {
+      await page.goto("/#" + hash);
+      await expect(page).toHaveURL(/#resumen$/);
+      await expect(page.getByRole("tab", { name: "Resumen" })).toHaveCount(0);
+      await expect(page.getByRole("tab", { name: "Delitos" })).toHaveCount(0);
+      await expect(mapTab).toHaveCount(0);
+    }
+  }
+  await checkRestricted();
   const login = async (username: string) => {
     const result = await page.request.post("/api/auth", {
       headers,
@@ -3359,6 +3382,7 @@ test("Mapa y Delitos solo están disponibles para los roles autorizados", async 
   });
   expect(r.status()).toBe(200);
   await page.reload();
+  await menu.click();
   await page.getByRole("tab", { name: "Delitos" }).click();
   await expect(
     page.getByRole("button", { name: "Actualizar matriz" }),
@@ -3416,13 +3440,13 @@ test("Mapa y Delitos solo están disponibles para los roles autorizados", async 
     expect(created.status()).toBe(201);
     await login(username);
     await page.reload();
-    await expect(page.getByRole("tab", { name: "Resumen" })).toBeVisible();
-    const tab = page.getByRole("tab", { name: "Delitos" });
-    if (i < 2) {
-      await expect(mapTab).toHaveCount(0);
-      await expect(tab).toHaveCount(0);
+    if (role !== "Lector de Observatorio") {
+      await checkRestricted();
       continue;
     }
+    await menu.click();
+    await expect(page.getByRole("tab", { name: "Resumen" })).toBeVisible();
+    const tab = page.getByRole("tab", { name: "Delitos" });
     await mapTab.click();
     await expect(
       page.getByRole("heading", { name: "Referencia reservada" }),

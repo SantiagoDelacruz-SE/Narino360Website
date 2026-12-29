@@ -6,7 +6,6 @@ import { imageTask, previewBuffer, thumbnailPath } from "@/lib/images";
 import {
   publicationCatalog,
   canViewAsset,
-  isObservatoryMap,
   readCatalog,
   readAssets,
   writeAssets,
@@ -202,11 +201,9 @@ export async function POST(request: Request) {
         metadata.publicationType,
         metadata.publicationDate,
       ) ?? textField(data.get("title"), "Título", 200);
-    if (isObservatoryMap({ kind, title }) && user.role !== "Administrador")
-      throw new AppError(
-        "Solo administración puede cargar el mapa del Observatorio.",
-        403,
-      );
+    const scope = { kind: kind as Asset["kind"], program, activityId, title };
+    if (!canViewAsset(user.role, scope))
+      throw new AppError("Acceso restringido.", 403);
     trace("received", { kind, bytes: file.size });
     const id = randomUUID(),
       buffer = Buffer.from(await file.arrayBuffer());
@@ -290,6 +287,9 @@ export async function POST(request: Request) {
       ...metadata,
       ...(uploadId ? { uploadId } : {}),
     };
+    // Image processing can yield while an administrator reassigns the activity.
+    if (activityId && !canViewAsset(user.role, asset))
+      throw new AppError("Acceso restringido.", 403);
     writeAssets([...readAssets(), asset]);
     createdPath = undefined;
     createdPreview = undefined;
@@ -361,11 +361,8 @@ export async function DELETE(request: Request) {
     const items = readAssets(),
       asset = items.find((a) => a.id === value.id);
     if (!asset) throw new AppError("Archivo no encontrado.", 404);
-    if (isObservatoryMap(asset) && user.role !== "Administrador")
-      throw new AppError(
-        "Solo administración puede eliminar el mapa del Observatorio.",
-        403,
-      );
+    if (!canViewAsset(user.role, asset))
+      throw new AppError("Acceso restringido.", 403);
     if (
       db()
         .prepare(
@@ -404,6 +401,8 @@ export async function PATCH(request: Request) {
     if (value.action === "edit") {
       const asset = publications.find((a) => a.id === value.id);
       if (!asset) throw new AppError("Publicación no encontrada.", 404);
+      if (!canViewAsset(user.role, asset))
+        throw new AppError("Acceso restringido.", 403);
       if (value.section !== undefined) {
         if (!sections.includes(value.section))
           throw new AppError("Sección no válida.");

@@ -70,9 +70,11 @@ ni quitar el rol al último administrador activo.
 ## Verificación
 
 - La URL HTTPS abre la pantalla de acceso.
-- Invitado, Consulta y Editor no ven la pestaña Delitos y reciben HTTP 403 en
-  `/api/delitos`. Observatorio y Lector de Observatorio solo pueden consultar el
-  visor. Solo Administración puede actualizar la matriz.
+- Invitado, Consulta, Editor y Observatorio no ven el componente Observatorio.
+  Comprueba el menú, las tarjetas, los filtros y la biblioteca de PDF. Las rutas
+  `#observatorio` y `#componentes/observatorio` vuelven a Vista general.
+  Los archivos del componente y `/api/delitos` devuelven HTTP 403.
+  Lector de Observatorio puede consultar el componente y Administrador puede actualizarlo.
 - Un invitado puede consultar y no ve controles de escritura.
 - Una cuenta Consulta inicia sesión con credenciales, navega por los módulos y
   cambia su contraseña, sin controles para editar, cargar o eliminar información.
@@ -82,7 +84,7 @@ ni quitar el rol al último administrador activo.
   Al seleccionar **Mapa de calor** aparecen las imágenes satelitales de Esri.
   Verifica que **Observatorio → Mapa de calor** muestre el mapa de grupos armados,
   sus convenciones y el control de zoom para los roles con acceso a Delitos.
-  Con Invitado, Consulta y Editor comprueba que no aparezcan la pestaña ni
+  Con Invitado, Consulta, Editor y Observatorio comprueba que no aparezcan la pestaña ni
   la diapositiva «Nariño 360 · Diciembre de 2026 · 22» y que los archivos
   directos y sus miniaturas respondan con HTTP 403. Al renovar la presentación,
   revisa que no se incluya otra copia del mapa entre las láminas generales.
@@ -90,12 +92,12 @@ ni quitar el rol al último administrador activo.
   distinguen los operativos. FONSET permite registrar proyectos con
   nombre, objetivo, costo en COP y estado; al recargar se conservan los datos.
   Consulta puede verlos y exportarlos, sin modificarlos.
-- Componentes muestra Observatorio, Banco de Alimentos, Cultivos para la
+- Para el administrador, Componentes muestra Observatorio, Banco de Alimentos, Cultivos para la
   Paz y Acción Unificada, con sus registros y documentos correspondientes.
   Al iniciar se reasignan los registros históricos de PISCC a Acción Unificada.
   Comprueba que el total de jornadas no haya cambiado.
 - Un PDF válido abre con **Previsualizar PDF** y permite cambiar página, ajustar
-  el zoom y descargarlo, también con una cuenta Consulta.
+  el zoom y descargarlo, también con una cuenta Consulta si el PDF es de un componente autorizado.
 - Después de reiniciar el servicio, la cuenta, la jornada y el archivo siguen
   disponibles. Esta prueba confirma que el disco está montado correctamente.
 

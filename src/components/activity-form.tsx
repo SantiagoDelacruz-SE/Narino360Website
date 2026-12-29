@@ -1,9 +1,9 @@
 "use client";
+import { useVisibleComponents } from "./publication-context";
 import { useState } from "react";
 import { Save, Sparkles, FileJson } from "lucide-react";
 import {
   MUNICIPALITIES,
-  COMPONENTS,
   COUNCIL,
   COUNCIL_SCOPES,
   CORDILLERA,
@@ -41,6 +41,7 @@ export default function ActivityForm({
 }) {
   const { municipalities: _members, ...activityFields } = activity ?? {};
   void _members;
+  const components = useVisibleComponents();
   const [municipalities, setMunicipalities] = useState<string[]>(() =>
     activity ? activityMunicipalities(activity) : [],
   );
@@ -385,7 +386,7 @@ export default function ActivityForm({
                   }}
                 >
                   <option value="">Selecciona un componente</option>
-                  {COMPONENTS.map((p) => (
+                  {components.map((p) => (
                     <option key={p}>{p}</option>
                   ))}
                 </select>

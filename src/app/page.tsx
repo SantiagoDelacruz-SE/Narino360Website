@@ -2,7 +2,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { COOKIE, sessionIdentity } from "@/lib/auth";
 import { listImpactReports } from "@/lib/impacts";
-import { listActivities } from "@/lib/db";
+import { visibleActivities } from "@/lib/db";
 import { publicationCatalog } from "@/lib/media";
 import Observatory from "@/components/observatory";
 export const runtime = "nodejs";
@@ -13,8 +13,8 @@ export default async function Home() {
   return (
     <Observatory
       user={user}
-      initialImpactReports={listImpactReports()}
-      initialActivities={listActivities()}
+      initialImpactReports={listImpactReports(user.role)}
+      initialActivities={visibleActivities(user.role)}
       initialAssets={catalog.assets}
       initialSections={catalog.sections}
     />
